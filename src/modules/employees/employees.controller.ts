@@ -111,6 +111,43 @@ export class EmployeesController {
     }
   }
 
+  // UPDATE EMPLOYEE STATUS
+  @Patch(':id/status')
+  async updateEmployeeStatus(
+    @Param('id') id: string,
+    @Body() body: { status: string },
+  ) {
+    const allowedStatuses = ['ACTIVE', 'ON_LEAVE', 'EXITED'];
+
+    if (!body || !allowedStatuses.includes(body.status)) {
+      throw new BadRequestException(
+        'Invalid status. Allowed values: ACTIVE, ON_LEAVE, EXITED',
+      );
+    }
+
+    const existingEmployee =
+      await this.prisma.employee.findUnique({
+        where: { id },
+      });
+
+    if (!existingEmployee) {
+      throw new NotFoundException('Employee not found');
+    }
+
+    const employee = await this.prisma.employee.update({
+      where: { id },
+      data: {
+        status: body.status as Prisma.EmployeeUpdateInput['status'],
+      },
+    });
+
+    return {
+      message: 'Employee status updated successfully',
+      employee,
+    };
+  }
+
+
   // CREATE EMPLOYEE
   @Post()
   async createEmployee(
