@@ -1,3 +1,4 @@
+
 import {
   Controller,
   Post,
@@ -17,6 +18,98 @@ import { PrismaService } from '../../prisma/prisma.services';
 @Controller('employees')
 export class EmployeesController {
   constructor(private readonly prisma: PrismaService) {}
+
+  // UPDATE EMPLOYEE
+  @Patch(':id')
+  async updateEmployee(
+    @Param('id') id: string,
+    @Body()
+    body: {
+      employeeCode?: string;
+      fullName?: string;
+      workEmail?: string;
+      departmentId?: string;
+      jobTitle?: string;
+      joiningDate?: string;
+    },
+  ) {
+    if (!body || Object.keys(body).length === 0) {
+      throw new BadRequestException(
+        'At least one field is required to update',
+      );
+    }
+
+    const existingEmployee =
+      await this.prisma.employee.findUnique({
+        where: { id },
+      });
+
+    if (!existingEmployee) {
+      throw new NotFoundException('Employee not found');
+    }
+
+    const data: Prisma.EmployeeUncheckedUpdateInput = {};
+
+    if (body.employeeCode !== undefined) {
+      data.employeeCode = body.employeeCode.trim();
+    }
+
+    if (body.fullName !== undefined) {
+      data.fullName = body.fullName.trim();
+    }
+
+    if (body.workEmail !== undefined) {
+      data.workEmail = body.workEmail.trim().toLowerCase();
+    }
+
+    if (body.departmentId !== undefined) {
+      data.departmentId = body.departmentId;
+    }
+
+    if (body.jobTitle !== undefined) {
+      data.jobTitle = body.jobTitle;
+    }
+
+    if (body.joiningDate !== undefined) {
+      const date = new Date(body.joiningDate);
+
+      if (isNaN(date.getTime())) {
+        throw new BadRequestException('Invalid joining date');
+      }
+
+      data.joiningDate = date;
+    }
+
+    try {
+      const employee = await this.prisma.employee.update({
+        where: { id },
+        data,
+      });
+
+      return {
+        message: 'Employee updated successfully',
+        employee,
+      };
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          'Employee code or work email already exists for this company',
+        );
+      }
+
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003'
+      ) {
+        throw new BadRequestException('Invalid department ID');
+      }
+
+      throw error;
+    }
+  }
 
   // CREATE EMPLOYEE
   @Post()
@@ -96,9 +189,7 @@ export class EmployeesController {
     @Query('tenantId') tenantId: string,
   ) {
     if (!tenantId) {
-      throw new BadRequestException(
-        'Tenant ID is required',
-      );
+      throw new BadRequestException('Tenant ID is required');
     }
 
     const employees = await this.prisma.employee.findMany({
