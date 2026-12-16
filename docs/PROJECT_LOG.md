@@ -36,3 +36,70 @@ This document is the human-readable record of project work. Each entry states wh
 
 ### Next planned work
 Set up Prisma/PostgreSQL, model tenants and users, and implement authentication plus tenant-context enforcement with cross-tenant tests.
+
+## Entry 001 — Department Management
+**Date:** 2026-12-16  
+**Status:** Implemented, tested, committed and pushed.
+
+### What was done
+1. Created the Departments NestJS module and controller.
+2. Implemented department creation.
+3. Implemented department listing by tenant.
+4. Implemented department renaming.
+5. Implemented department employee listing.
+6. Tested employee assignment to a department.
+
+### Why it was done
+Companies need to organize employees into departments and manage their workforce structure.
+
+### Benefit to project functionality
+- Supports organizational hierarchy.
+- Allows employees to be grouped by department.
+- Enables department-level employee retrieval.
+- Establishes the foundation for department-based HR workflows.
+
+### Validation
+- TypeScript compilation passed.
+- Department creation, listing and updating tested.
+- Employee assignment tested.
+- Department employee listing verified.
+- Git commit: `0b86f3b`.
+
+## Entry 002 — Authentication Foundation
+**Date:** 2026-12-16  
+**Status:** Registration and login implemented and tested; JWT guard integration validation pending.
+
+### What was done
+1. Installed NestJS JWT, Passport and bcrypt dependencies.
+2. Added global environment configuration using ConfigModule.
+3. Configured JWT signing using an environment secret.
+4. Implemented user registration.
+5. Added bcrypt password hashing.
+6. Added duplicate-email prevention within a tenant.
+7. Implemented user login and JWT access-token generation.
+8. Created JWT strategy and authentication guard.
+9. Registered Passport and JWT strategy in AuthModule.
+
+### Why it was done
+PeopleOS needs secure authentication before introducing role-based access and tenant-specific authorization.
+
+### Benefit to project functionality
+- Enables user registration and login.
+- Prevents plain-text password storage.
+- Establishes JWT-based identity.
+- Provides the foundation for protected APIs.
+- Prepares the application for role-based access control.
+
+### Validation
+- Registration API tested successfully.
+- Duplicate registration returned HTTP 409.
+- Login API generated a JWT successfully.
+- TypeScript compilation passed before the latest JWT guard changes.
+- Latest JWT strategy and guard integration still requires compilation and protected-route testing.
+
+### Remaining security work
+- Apply JWT guards to protected endpoints.
+- Validate active users against the database on authenticated requests.
+- Implement role-based access control.
+- Enforce tenant isolation using authenticated tenant context.
+- Add cross-tenant access tests.
