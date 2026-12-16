@@ -137,3 +137,32 @@ To ensure that protected PeopleOS APIs can identify and authenticate users befor
 - Enforce tenant isolation across all business APIs.
 - Add security tests for cross-tenant access.
 
+
+## Entry 004 — Database-Verified JWT Authentication
+**Date:** 2026-12-16
+**Status:** Implemented and tested.
+
+### What was implemented
+1. Updated JwtStrategy to inject PrismaService.
+2. Added database lookup for every authenticated request.
+3. Verified that the user exists and belongs to the tenant in the JWT.
+4. Verified that the user's account status is ACTIVE.
+5. Added UnauthorizedException for suspended or deleted users.
+
+### Why it was implemented
+To prevent suspended or deleted users from continuing to access protected APIs using previously issued JWT tokens.
+
+### Testing
+- TypeScript compilation: Passed.
+- Active user with valid JWT: HTTP 200.
+- Suspended user with previously issued JWT: HTTP 401.
+- Test account reactivated successfully.
+
+### Security benefit
+Account suspension now immediately blocks access to JWT-protected endpoints without waiting for the token to expire.
+
+### Remaining work
+- Implement role-based authorization.
+- Enforce tenant isolation across all business APIs.
+- Add cross-tenant access tests.
+- Implement refresh-token sessions and secure logout.
