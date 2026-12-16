@@ -103,3 +103,37 @@ PeopleOS needs secure authentication before introducing role-based access and te
 - Implement role-based access control.
 - Enforce tenant isolation using authenticated tenant context.
 - Add cross-tenant access tests.
+
+## Entry 003 — JWT Protected Profile API
+**Date:** 2026-12-16
+**Status:** Implemented and tested.
+
+### What was implemented
+1. Created JWT authentication strategy.
+2. Created JwtAuthGuard using Passport.
+3. Created CurrentUser decorator.
+4. Added GET /api/auth/profile.
+5. Protected the profile endpoint using JWT authentication.
+6. Registered Passport and JWT strategy in AuthModule.
+
+### Why it was implemented
+To ensure that protected PeopleOS APIs can identify and authenticate users before granting access.
+
+### Benefits
+- Blocks unauthenticated requests.
+- Verifies JWT signatures and expiration.
+- Extracts user ID, tenant ID, email and role.
+- Provides reusable authentication infrastructure.
+
+### Testing
+- TypeScript compilation: Passed.
+- Request without token: HTTP 401.
+- Request with valid JWT: HTTP 200.
+- Authenticated user details returned correctly.
+
+### Remaining work
+- Verify user status against the database on every authenticated request.
+- Implement role-based authorization.
+- Enforce tenant isolation across all business APIs.
+- Add security tests for cross-tenant access.
+
