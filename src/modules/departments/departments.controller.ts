@@ -6,40 +6,50 @@ import {
   Patch,
   Param,
   Body,
-  Query,
   BadRequestException,
   ConflictException,
   NotFoundException,
+  UseGuards,
 } from '@nestjs/common';
 
-import { Prisma } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.services';
 
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import {
+  CurrentUser,
+  AuthenticatedUser,
+} from '../auth/decorators/current-user.decorator';
+
 @Controller('departments')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(Role.OWNER, Role.ADMIN, Role.HR_MANAGER)
 export class DepartmentsController {
   constructor(private readonly prisma: PrismaService) {}
 
   // CREATE DEPARTMENT
   @Post()
   async createDepartment(
+    @CurrentUser() user: AuthenticatedUser,
     @Body()
     body: {
-      tenantId: string;
       name: string;
     },
   ) {
-    const { tenantId, name } = body;
+    const { name } = body;
 
-    if (!tenantId || !name || !name.trim()) {
+    if (!name || !name.trim()) {
       throw new BadRequestException(
-        'Tenant ID and department name are required',
+        'Department name is required',
       );
     }
 
     try {
       const department = await this.prisma.department.create({
         data: {
-          tenantId,
+          tenantId: user.tenantId,
           name: name.trim(),
         },
       });
@@ -58,29 +68,18 @@ export class DepartmentsController {
         );
       }
 
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2003'
-      ) {
-        throw new BadRequestException('Invalid tenant ID');
-      }
-
       throw error;
     }
   }
 
-  // GET ALL DEPARTMENTS OF A COMPANY
+  // GET ALL DEPARTMENTS OF AUTHENTICATED TENANT
   @Get()
   async getDepartments(
-    @Query('tenantId') tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
-    if (!tenantId) {
-      throw new BadRequestException('Tenant ID is required');
-    }
-
     const departments = await this.prisma.department.findMany({
       where: {
-        tenantId,
+        tenantId: user.tenantId,
       },
       orderBy: {
         createdAt: 'desc',
@@ -98,6 +97,7 @@ export class DepartmentsController {
   @Patch(':id')
   async updateDepartment(
     @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
     @Body()
     body: {
       name?: string;
@@ -110,8 +110,11 @@ export class DepartmentsController {
     }
 
     const existingDepartment =
-      await this.prisma.department.findUnique({
-        where: { id },
+      await this.prisma.department.findFirst({
+        where: {
+          id,
+          tenantId: user.tenantId,
+        },
       });
 
     if (!existingDepartment) {
@@ -148,12 +151,19 @@ export class DepartmentsController {
   @Get(':id/employees')
   async getDepartmentEmployees(
     @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
     const department =
-      await this.prisma.department.findUnique({
-        where: { id },
+      await this.prisma.department.findFirst({
+        where: {
+          id,
+          tenantId: user.tenantId,
+        },
         include: {
           employees: {
+            where: {
+              tenantId: user.tenantId,
+            },
             orderBy: {
               createdAt: 'desc',
             },

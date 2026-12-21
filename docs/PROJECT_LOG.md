@@ -166,3 +166,50 @@ Account suspension now immediately blocks access to JWT-protected endpoints with
 - Enforce tenant isolation across all business APIs.
 - Add cross-tenant access tests.
 - Implement refresh-token sessions and secure logout.
+
+## Entry 005 — Authentication Request Validation
+
+**Date:** 2026-12-21  
+**Status:** Implemented, compiled and API tested. Git commit and push pending.
+
+### What was implemented
+1. Installed `class-validator` and `class-transformer`.
+2. Configured a global ValidationPipe in `src/main.ts`.
+3. Enabled whitelist to reject undeclared request properties.
+4. Enabled forbidNonWhitelisted to reject unexpected properties.
+5. Enabled transform for DTO transformation.
+6. Created RegisterDto for registration request validation.
+7. Created LoginDto for login request validation.
+8. Added validation for tenant ID, full name, email and password.
+9. Updated AuthController to use RegisterDto and LoginDto.
+
+### Why it was implemented
+To validate incoming API requests before they reach business logic and database operations, reducing invalid input and preventing clients from submitting unexpected properties.
+
+### Benefits
+- Consistent request validation across the application.
+- Invalid email addresses are rejected.
+- Password length requirements are enforced.
+- Unexpected properties such as client-supplied roles are rejected.
+- Establishes a reusable validation pattern for future modules.
+
+### Validation
+- TypeScript compilation: Passed.
+- NestJS server startup: Passed.
+- Database connection: Passed.
+- Valid registration: HTTP 201.
+- Valid login: HTTP 201.
+- Invalid email: HTTP 400.
+- Short password: HTTP 400.
+- Unexpected role property: HTTP 400.
+
+### Remaining work
+- Add DTO validation to employee and department APIs.
+- Replace unrestricted registration with an invitation-based onboarding workflow.
+- Implement login rate limiting.
+- Add automated validation tests.
+- Review authentication security before production deployment.
+
+### Git
+- Commit: Pending.
+- GitHub push: Pending.
