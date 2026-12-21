@@ -10,16 +10,23 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
+  UseGuards,
 } from '@nestjs/common';
 
-import { Prisma } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.services';
+
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
 
 @Controller('employees')
 export class EmployeesController {
   constructor(private readonly prisma: PrismaService) {}
 
   // UPDATE EMPLOYEE
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.OWNER, Role.ADMIN, Role.HR_MANAGER)
   @Patch(':id')
   async updateEmployee(
     @Param('id') id: string,
@@ -112,6 +119,8 @@ export class EmployeesController {
   }
 
   // UPDATE EMPLOYEE STATUS
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.OWNER, Role.ADMIN, Role.HR_MANAGER)
   @Patch(':id/status')
   async updateEmployeeStatus(
     @Param('id') id: string,
@@ -147,8 +156,9 @@ export class EmployeesController {
     };
   }
 
-
   // CREATE EMPLOYEE
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.OWNER, Role.ADMIN, Role.HR_MANAGER)
   @Post()
   async createEmployee(
     @Body()
