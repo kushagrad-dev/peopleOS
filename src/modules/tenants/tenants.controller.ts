@@ -3,47 +3,68 @@ import {
   Controller,
   Post,
   Body,
-  BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
+import { Prisma, Role, UserStatus } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../prisma/prisma.services';
+import { CreateTenantDto } from './dto/create-tenant.dto';
 
 @Controller('tenants')
 export class TenantsController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Post()
-  async createTenant(
-    @Body() body: { name: string; slug: string },
-  ) {
-    const name = body.name?.trim();
-    const slug = body.slug?.trim().toLowerCase();
+  async createTenant(@Body() body: CreateTenantDto) {
+    const passwordHash = await bcrypt.hash(body.password, 12);
 
-    if (!name || !slug) {
-      throw new BadRequestException(
-        'Company name and slug are required',
-      );
+    try {
+      const result = await this.prisma.$transaction(async (tx) => {
+        const tenant = await tx.tenant.create({
+          data: {
+            name: body.name,
+            slug: body.slug,
+          },
+        });
+
+        const owner = await tx.user.create({
+          data: {
+            tenantId: tenant.id,
+            fullName: body.fullName,
+            email: body.email,
+            passwordHash,
+            role: Role.OWNER,
+            status: UserStatus.ACTIVE,
+          },
+          select: {
+            id: true,
+            tenantId: true,
+            fullName: true,
+            email: true,
+            role: true,
+            status: true,
+            createdAt: true,
+          },
+        });
+
+        return { tenant, owner };
+      });
+
+      return {
+        message: 'Company and owner account created successfully',
+        ...result,
+      };
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          'This company slug or owner email is already taken',
+        );
+      }
+
+      throw error;
     }
-
-    const existingTenant = await this.prisma.tenant.findUnique({
-      where: { slug },
-    });
-
-    if (existingTenant) {
-      throw new BadRequestException(
-        'This company slug is already taken',
-      );
-    }
-
-    const tenant = await this.prisma.tenant.create({
-      data: {
-        name,
-        slug,
-      },
-    });
-
-    return {
-      message: 'Company created successfully',
-      tenant,
-    };
   }
 }

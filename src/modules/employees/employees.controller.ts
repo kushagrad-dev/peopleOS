@@ -18,10 +18,15 @@ import { PrismaService } from '../../prisma/prisma.services';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+
 import {
   CurrentUser,
   AuthenticatedUser,
 } from '../auth/decorators/current-user.decorator';
+
+import { CreateEmployeeDto } from './dto/create-employee.dto';
+import { UpdateEmployeeDto } from './dto/update-employee.dto';
+import { UpdateEmployeeStatusDto } from './dto/update-employee-status.dto';
 
 @Controller('employees')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -34,17 +39,9 @@ export class EmployeesController {
   async updateEmployee(
     @Param('id') id: string,
     @CurrentUser() user: AuthenticatedUser,
-    @Body()
-    body: {
-      employeeCode?: string;
-      fullName?: string;
-      workEmail?: string;
-      departmentId?: string;
-      jobTitle?: string;
-      joiningDate?: string;
-    },
+    @Body() body: UpdateEmployeeDto,
   ) {
-    if (!body || Object.keys(body).length === 0) {
+    if (Object.keys(body).length === 0) {
       throw new BadRequestException(
         'At least one field is required to update',
       );
@@ -73,36 +70,28 @@ export class EmployeesController {
     }
 
     if (body.departmentId !== undefined) {
-      if (body.departmentId !== null) {
-        const department = await this.prisma.department.findFirst({
-          where: {
-            id: body.departmentId,
-            tenantId: user.tenantId,
-          },
-        });
+      const department = await this.prisma.department.findFirst({
+        where: {
+          id: body.departmentId,
+          tenantId: user.tenantId,
+        },
+      });
 
-        if (!department) {
-          throw new BadRequestException(
-            'Invalid department for this tenant',
-          );
-        }
+      if (!department) {
+        throw new BadRequestException(
+          'Invalid department for this tenant',
+        );
       }
 
       data.departmentId = body.departmentId;
     }
 
     if (body.jobTitle !== undefined) {
-      data.jobTitle = body.jobTitle;
+      data.jobTitle = body.jobTitle.trim();
     }
 
     if (body.joiningDate !== undefined) {
-      const date = new Date(body.joiningDate);
-
-      if (isNaN(date.getTime())) {
-        throw new BadRequestException('Invalid joining date');
-      }
-
-      data.joiningDate = date;
+      data.joiningDate = new Date(body.joiningDate);
     }
 
     try {
@@ -135,20 +124,8 @@ export class EmployeesController {
   async updateEmployeeStatus(
     @Param('id') id: string,
     @CurrentUser() user: AuthenticatedUser,
-    @Body() body: { status: EmployeeStatus },
+    @Body() body: UpdateEmployeeStatusDto,
   ) {
-    const allowedStatuses: EmployeeStatus[] = [
-      EmployeeStatus.ACTIVE,
-      EmployeeStatus.ON_LEAVE,
-      EmployeeStatus.EXITED,
-    ];
-
-    if (!body || !allowedStatuses.includes(body.status)) {
-      throw new BadRequestException(
-        'Invalid employee status',
-      );
-    }
-
     const existingEmployee = await this.prisma.employee.findFirst({
       where: { id, tenantId: user.tenantId },
     });
@@ -173,15 +150,7 @@ export class EmployeesController {
   @Roles(Role.OWNER, Role.ADMIN, Role.HR_MANAGER)
   async createEmployee(
     @CurrentUser() user: AuthenticatedUser,
-    @Body()
-    body: {
-      employeeCode: string;
-      fullName: string;
-      workEmail: string;
-      departmentId?: string;
-      jobTitle?: string;
-      joiningDate?: string;
-    },
+    @Body() body: CreateEmployeeDto,
   ) {
     const {
       employeeCode,
@@ -191,16 +160,6 @@ export class EmployeesController {
       jobTitle,
       joiningDate,
     } = body;
-
-    if (!employeeCode || !fullName || !workEmail) {
-      throw new BadRequestException(
-        'Employee code, full name, and work email are required',
-      );
-    }
-
-    if (joiningDate && isNaN(new Date(joiningDate).getTime())) {
-      throw new BadRequestException('Invalid joining date');
-    }
 
     if (departmentId) {
       const department = await this.prisma.department.findFirst({
@@ -221,9 +180,9 @@ export class EmployeesController {
       const employee = await this.prisma.employee.create({
         data: {
           tenantId: user.tenantId,
-          employeeCode: employeeCode.trim(),
-          fullName: fullName.trim(),
-          workEmail: workEmail.trim().toLowerCase(),
+          employeeCode,
+          fullName,
+          workEmail,
           departmentId,
           jobTitle,
           joiningDate: joiningDate

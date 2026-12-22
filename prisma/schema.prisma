@@ -1,4 +1,5 @@
 // PeopleOS initial data model. Tenant-owned tables include tenantId for isolation.
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -29,28 +30,30 @@ enum Role {
 }
 
 model Tenant {
-  id          String     @id @default(uuid()) @db.Uuid
+  id          String       @id @default(uuid()) @db.Uuid
   name        String
-  slug        String     @unique
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  slug        String       @unique
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
   users       User[]
   departments Department[]
   employees   Employee[]
+  invitations Invitation[]
 }
 
 model User {
-  id           String     @id @default(uuid()) @db.Uuid
-  tenantId     String     @db.Uuid
-  email        String
-  passwordHash String
-  fullName     String
-  role         Role       @default(EMPLOYEE)
-  status       UserStatus @default(INVITED)
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
-  tenant       Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  employee     Employee?
+  id              String       @id @default(uuid()) @db.Uuid
+  tenantId        String       @db.Uuid
+  email           String
+  passwordHash    String
+  fullName        String
+  role            Role         @default(EMPLOYEE)
+  status          UserStatus   @default(INVITED)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  tenant          Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee        Employee?
+  invitationsSent Invitation[] @relation("UserInvitations")
 
   @@unique([tenantId, email])
   @@index([tenantId, status])
@@ -90,4 +93,23 @@ model Employee {
   @@unique([tenantId, workEmail])
   @@index([tenantId, status])
   @@index([tenantId, departmentId])
+}
+
+model Invitation {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @db.Uuid
+  invitedById String    @db.Uuid
+  email       String
+  fullName    String
+  role        Role      @default(EMPLOYEE)
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invitedBy User   @relation("UserInvitations", fields: [invitedById], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, email])
+  @@index([expiresAt])
 }

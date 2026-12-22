@@ -2,8 +2,8 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
-  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 
@@ -11,6 +11,7 @@ import { Prisma, Role, UserStatus } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma/prisma.services';
+import { createHash, randomBytes } from 'crypto';
 
 @Injectable()
 export class AuthService {
@@ -19,39 +20,58 @@ export class AuthService {
     private readonly jwtService: JwtService,
   ) {}
 
-  // USER REGISTRATION
-  async register(body: {
-    tenantId: string;
-    fullName: string;
-    email: string;
-    password: string;
-  }) {
-    const { tenantId, fullName, email, password } = body;
+  // CREATE AN INVITATION
+  async createInvitation(
+    inviter: {
+      userId: string;
+      tenantId: string;
+      role: Role;
+    },
+    body: {
+      fullName: string;
+      email: string;
+      role: Role;
+    },
+  ) {
+    const { fullName, email, role } = body;
 
-    if (!tenantId || !fullName || !email || !password) {
+    if (!fullName?.trim() || !email?.trim() || !role) {
       throw new BadRequestException('All fields are required');
-    }
-
-    if (password.length < 8) {
-      throw new BadRequestException(
-        'Password must be at least 8 characters long',
-      );
     }
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: tenantId },
-    });
+    // Define which roles each inviter can assign.
+    const allowedRoles: Record<Role, Role[]> = {
+      OWNER: [
+        Role.ADMIN,
+        Role.HR_MANAGER,
+        Role.MANAGER,
+        Role.EMPLOYEE,
+      ],
+      ADMIN: [
+        Role.HR_MANAGER,
+        Role.MANAGER,
+        Role.EMPLOYEE,
+      ],
+      HR_MANAGER: [
+        Role.MANAGER,
+        Role.EMPLOYEE,
+      ],
+      MANAGER: [],
+      EMPLOYEE: [],
+    };
 
-    if (!tenant) {
-      throw new NotFoundException('Tenant not found');
+    if (!allowedRoles[inviter.role]?.includes(role)) {
+      throw new ForbiddenException(
+        'You are not allowed to invite users with this role',
+      );
     }
 
     const existingUser = await this.prisma.user.findUnique({
       where: {
         tenantId_email: {
-          tenantId,
+          tenantId: inviter.tenantId,
           email: normalizedEmail,
         },
       },
@@ -63,27 +83,132 @@ export class AuthService {
       );
     }
 
+    // Generate a secure random invitation token.
+    const invitationToken = randomBytes(32).toString('hex');
+
+    // Store only the SHA-256 hash in the database.
+    const tokenHash = createHash('sha256')
+      .update(invitationToken)
+      .digest('hex');
+
+    const expiresAt = new Date(
+      Date.now() + 7 * 24 * 60 * 60 * 1000,
+    );
+
+    const invitation = await this.prisma.invitation.create({
+      data: {
+        tenantId: inviter.tenantId,
+        invitedById: inviter.userId,
+        email: normalizedEmail,
+        fullName: fullName.trim(),
+        role,
+        tokenHash,
+        expiresAt,
+      },
+      select: {
+        id: true,
+        email: true,
+        fullName: true,
+        role: true,
+        expiresAt: true,
+        createdAt: true,
+      },
+    });
+
+    // Return the raw token only once.
+    // In production, this should be sent through email.
+    return {
+      message: 'Invitation created successfully',
+      invitation,
+      invitationToken,
+    };
+  }
+
+  // REGISTER USING AN INVITATION TOKEN
+  async register(body: {
+    invitationToken: string;
+    password: string;
+  }) {
+    const { invitationToken, password } = body;
+
+    if (!invitationToken || !password) {
+      throw new BadRequestException(
+        'Invitation token and password are required',
+      );
+    }
+
+    if (password.length < 8 || password.length > 72) {
+      throw new BadRequestException(
+        'Password must be between 8 and 72 characters long',
+      );
+    }
+
+    const tokenHash = createHash('sha256')
+      .update(invitationToken)
+      .digest('hex');
+
+    const invitation = await this.prisma.invitation.findUnique({
+      where: { tokenHash },
+    });
+
+    if (!invitation) {
+      throw new BadRequestException('Invalid invitation token');
+    }
+
+    if (invitation.acceptedAt) {
+      throw new BadRequestException(
+        'This invitation has already been used',
+      );
+    }
+
+    if (invitation.expiresAt <= new Date()) {
+      throw new BadRequestException('This invitation has expired');
+    }
+
     const passwordHash = await bcrypt.hash(password, 12);
 
     try {
-      const user = await this.prisma.user.create({
-        data: {
-          tenantId,
-          fullName: fullName.trim(),
-          email: normalizedEmail,
-          passwordHash,
-          role: Role.EMPLOYEE,
-          status: UserStatus.ACTIVE,
-        },
-        select: {
-          id: true,
-          tenantId: true,
-          fullName: true,
-          email: true,
-          role: true,
-          status: true,
-          createdAt: true,
-        },
+      const user = await this.prisma.$transaction(async (tx) => {
+        // Claim the invitation atomically to prevent reuse.
+        const claimedInvitation = await tx.invitation.updateMany({
+          where: {
+            id: invitation.id,
+            acceptedAt: null,
+            expiresAt: {
+              gt: new Date(),
+            },
+          },
+          data: {
+            acceptedAt: new Date(),
+          },
+        });
+
+        if (claimedInvitation.count !== 1) {
+          throw new BadRequestException(
+            'This invitation is invalid, expired, or already used',
+          );
+        }
+
+        // Create the account using trusted invitation details.
+        return tx.user.create({
+          data: {
+            tenantId: invitation.tenantId,
+            fullName: invitation.fullName,
+            email: invitation.email,
+            passwordHash,
+            role: invitation.role,
+            status: UserStatus.ACTIVE,
+          },
+          select: {
+            id: true,
+            tenantId: true,
+            fullName: true,
+            email: true,
+            role: true,
+            status: true,
+            createdAt: true,
+          },
+        });
       });
 
       return {
@@ -95,7 +220,9 @@ export class AuthService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
-        throw new ConflictException('User already exists');
+        throw new ConflictException(
+          'A user with this email already exists in this company',
+        );
       }
 
       throw error;

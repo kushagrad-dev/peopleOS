@@ -6,7 +6,6 @@ import {
   Patch,
   Param,
   Body,
-  BadRequestException,
   ConflictException,
   NotFoundException,
   UseGuards,
@@ -18,10 +17,14 @@ import { PrismaService } from '../../prisma/prisma.services';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+
 import {
   CurrentUser,
   AuthenticatedUser,
 } from '../auth/decorators/current-user.decorator';
+
+import { CreateDepartmentDto } from './dto/create-department.dto';
+import { UpdateDepartmentDto } from './dto/update-department.dto';
 
 @Controller('departments')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -33,24 +36,13 @@ export class DepartmentsController {
   @Post()
   async createDepartment(
     @CurrentUser() user: AuthenticatedUser,
-    @Body()
-    body: {
-      name: string;
-    },
+    @Body() body: CreateDepartmentDto,
   ) {
-    const { name } = body;
-
-    if (!name || !name.trim()) {
-      throw new BadRequestException(
-        'Department name is required',
-      );
-    }
-
     try {
       const department = await this.prisma.department.create({
         data: {
           tenantId: user.tenantId,
-          name: name.trim(),
+          name: body.name,
         },
       });
 
@@ -98,17 +90,8 @@ export class DepartmentsController {
   async updateDepartment(
     @Param('id') id: string,
     @CurrentUser() user: AuthenticatedUser,
-    @Body()
-    body: {
-      name?: string;
-    },
+    @Body() body: UpdateDepartmentDto,
   ) {
-    if (!body || !body.name || !body.name.trim()) {
-      throw new BadRequestException(
-        'Department name is required',
-      );
-    }
-
     const existingDepartment =
       await this.prisma.department.findFirst({
         where: {
@@ -125,7 +108,7 @@ export class DepartmentsController {
       const department = await this.prisma.department.update({
         where: { id },
         data: {
-          name: body.name.trim(),
+          name: body.name,
         },
       });
 

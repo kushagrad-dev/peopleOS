@@ -137,7 +137,6 @@ To ensure that protected PeopleOS APIs can identify and authenticate users befor
 - Enforce tenant isolation across all business APIs.
 - Add security tests for cross-tenant access.
 
-
 ## Entry 004 — Database-Verified JWT Authentication
 **Date:** 2026-12-16
 **Status:** Implemented and tested.
@@ -170,7 +169,7 @@ Account suspension now immediately blocks access to JWT-protected endpoints with
 ## Entry 005 — Authentication Request Validation
 
 **Date:** 2026-12-21  
-**Status:** Implemented, compiled and API tested. Git commit and push pending.
+**Status:** Implemented, compiled and API tested.
 
 ### What was implemented
 1. Installed `class-validator` and `class-transformer`.
@@ -178,10 +177,9 @@ Account suspension now immediately blocks access to JWT-protected endpoints with
 3. Enabled whitelist to reject undeclared request properties.
 4. Enabled forbidNonWhitelisted to reject unexpected properties.
 5. Enabled transform for DTO transformation.
-6. Created RegisterDto for registration request validation.
-7. Created LoginDto for login request validation.
-8. Added validation for tenant ID, full name, email and password.
-9. Updated AuthController to use RegisterDto and LoginDto.
+6. Created RegisterDto and LoginDto for authentication request validation.
+7. Added validation for tenant ID, full name, email and password in the original registration flow.
+8. Updated AuthController to use RegisterDto and LoginDto.
 
 ### Why it was implemented
 To validate incoming API requests before they reach business logic and database operations, reducing invalid input and preventing clients from submitting unexpected properties.
@@ -203,12 +201,101 @@ To validate incoming API requests before they reach business logic and database 
 - Short password: HTTP 400.
 - Unexpected role property: HTTP 400.
 
-### Remaining work
-- Add DTO validation to employee and department APIs.
-- Replace unrestricted registration with an invitation-based onboarding workflow.
-- Implement login rate limiting.
-- Add automated validation tests.
-- Review authentication security before production deployment.
+### Implementation update
+The original open-registration DTO was subsequently replaced with invitation-based registration. The current registration DTO accepts only an invitation token and password. Tenant, email, full name and role are now derived from the stored invitation.
+
+## Entry 006 — Invitation-Based Employee Onboarding
+
+**Date:** 2026-12-22  
+**Status:** Implemented, migrated, compiled and manually API tested. Git commit and push pending.
+
+### What was implemented
+
+1. Added an `Invitation` model to `prisma/schema.prisma`.
+2. Connected invitations to their owning tenant through `tenantId`.
+3. Connected invitations to the user who created them through `invitedById`.
+4. Added invitation details:
+   - Email
+   - Full name
+   - Assigned role
+   - Hashed invitation token
+   - Expiration date
+   - Acceptance timestamp
+   - Creation timestamp
+5. Added indexes for tenant/email and expiration-date queries.
+6. Created and applied Prisma migration `add_employee_invitations`.
+7. Regenerated Prisma Client using Prisma 6.19.3.
+8. Implemented invitation creation in `AuthService`.
+9. Implemented secure random token generation using Node.js `crypto.randomBytes`.
+10. Stored only the SHA-256 hash of the invitation token in the database.
+11. Configured invitations to expire after seven days.
+12. Added role-based invitation restrictions:
+    - OWNER can invite ADMIN, HR_MANAGER, MANAGER and EMPLOYEE.
+    - ADMIN can invite HR_MANAGER, MANAGER and EMPLOYEE.
+    - HR_MANAGER can invite MANAGER and EMPLOYEE.
+    - MANAGER and EMPLOYEE cannot create invitations.
+13. Added `CreateInvitationDto` for invitation request validation.
+14. Updated `RegisterDto` to accept only invitation token and password.
+15. Implemented invitation-based registration.
+16. Derived tenant, email, full name and role from the stored invitation rather than accepting them from the registration request.
+17. Used a database transaction and conditional invitation update to prevent reuse of an accepted invitation.
+18. Updated `CurrentUser` typing to use the Prisma `Role` enum.
+19. Added protected `POST /api/auth/invitations` endpoint.
+20. Preserved existing login and profile functionality.
+
+### API endpoints
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/api/auth/invitations` | OWNER, ADMIN, HR_MANAGER |
+| POST | `/api/auth/register` | Public, valid invitation required |
+| POST | `/api/auth/login` | Public |
+| GET | `/api/auth/profile` | Authenticated users |
+
+### Why it was implemented
+
+The previous registration flow allowed users to register by supplying a tenant ID. This created a risk of unauthorized users registering themselves into an existing company if they obtained its tenant ID.
+
+Invitation-based onboarding ensures that an authorized company user controls who can join, which tenant they join and which role they receive.
+
+### Security and product benefits
+
+- Prevents unrestricted self-registration into a tenant.
+- Makes employee onboarding company-controlled.
+- Prevents clients from choosing their own tenant or role during registration.
+- Avoids storing raw invitation tokens in the database.
+- Limits invitation validity to seven days.
+- Prevents successful reuse of accepted invitations.
+- Enforces inviter permissions through RBAC.
+- Keeps registration and invitation acceptance within the existing authentication module.
+
+### Validation and testing
+
+| Test | Actual result |
+|---|---|
+| `npx prisma format` | Passed |
+| `npx prisma validate` | Passed |
+| Prisma migration | Applied successfully |
+| Prisma Client generation | Passed |
+| `npx tsc --noEmit` | Passed |
+| NestJS server startup | Passed |
+| PostgreSQL connection | Successful |
+| OWNER login | Successful |
+| OWNER creates EMPLOYEE invitation | Successful |
+| Invited employee registration | Successful |
+| Reuse accepted invitation | HTTP 400 — rejected |
+| EMPLOYEE attempts invitation creation | HTTP 403 — rejected |
+| Invalid invitation token | HTTP 400 — rejected |
+
+### Known limitations and remaining work
+
+- Invitation delivery is currently manual; email integration has not been implemented.
+- Invitation expiry was configured but an expired-token API test is still pending.
+- Role hierarchy restrictions have been implemented; each role-assignment boundary still needs dedicated API tests.
+- Cross-tenant isolation tests for invitation handling remain pending.
+- Login rate limiting remains pending.
+- Automated integration and end-to-end tests remain pending.
+- Production deployment and security review remain pending.
 
 ### Git
 - Commit: Pending.
