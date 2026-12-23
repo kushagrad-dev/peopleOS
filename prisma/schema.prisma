@@ -15,6 +15,20 @@ enum UserStatus {
   SUSPENDED
 }
 
+enum LeaveType {
+  CASUAL
+  SICK
+  EARNED
+  UNPAID
+}
+
+enum LeaveRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
 enum EmployeeStatus {
   ACTIVE
   ON_LEAVE
@@ -30,30 +44,32 @@ enum Role {
 }
 
 model Tenant {
-  id          String       @id @default(uuid()) @db.Uuid
-  name        String
-  slug        String       @unique
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  users       User[]
-  departments Department[]
-  employees   Employee[]
-  invitations Invitation[]
+  id            String         @id @default(uuid()) @db.Uuid
+  name          String
+  slug          String         @unique
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  users         User[]
+  departments   Department[]
+  employees     Employee[]
+  invitations   Invitation[]
+  leaveRequests LeaveRequest[]
 }
 
 model User {
-  id              String       @id @default(uuid()) @db.Uuid
-  tenantId        String       @db.Uuid
+  id              String         @id @default(uuid()) @db.Uuid
+  tenantId        String         @db.Uuid
   email           String
   passwordHash    String
   fullName        String
-  role            Role         @default(EMPLOYEE)
-  status          UserStatus   @default(INVITED)
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
-  tenant          Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  role            Role           @default(EMPLOYEE)
+  status          UserStatus     @default(INVITED)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   employee        Employee?
-  invitationsSent Invitation[] @relation("UserInvitations")
+  invitationsSent Invitation[]   @relation("UserInvitations")
+  leaveReviews    LeaveRequest[] @relation("LeaveReviewer")
 
   @@unique([tenantId, email])
   @@index([tenantId, status])
@@ -73,21 +89,22 @@ model Department {
 }
 
 model Employee {
-  id           String         @id @default(uuid()) @db.Uuid
-  tenantId     String         @db.Uuid
-  userId       String?        @unique @db.Uuid
-  departmentId String?        @db.Uuid
-  employeeCode String
-  fullName     String
-  workEmail    String
-  jobTitle     String?
-  joiningDate  DateTime?
-  status       EmployeeStatus @default(ACTIVE)
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
-  tenant       Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user         User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
-  department   Department?    @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  id            String         @id @default(uuid()) @db.Uuid
+  tenantId      String         @db.Uuid
+  userId        String?        @unique @db.Uuid
+  departmentId  String?        @db.Uuid
+  employeeCode  String
+  fullName      String
+  workEmail     String
+  jobTitle      String?
+  joiningDate   DateTime?
+  status        EmployeeStatus @default(ACTIVE)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user          User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  department    Department?    @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  leaveRequests LeaveRequest[]
 
   @@unique([tenantId, employeeCode])
   @@unique([tenantId, workEmail])
@@ -112,4 +129,31 @@ model Invitation {
 
   @@index([tenantId, email])
   @@index([expiresAt])
+}
+
+model LeaveRequest {
+  id           String  @id @default(uuid()) @db.Uuid
+  tenantId     String  @db.Uuid
+  employeeId   String  @db.Uuid
+  reviewedById String? @db.Uuid
+
+  leaveType LeaveType
+  startDate DateTime           @db.Date
+  endDate   DateTime           @db.Date
+  reason    String
+  status    LeaveRequestStatus @default(PENDING)
+
+  reviewedAt DateTime?
+  reviewNote String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  reviewedBy User?    @relation("LeaveReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, status])
+  @@index([tenantId, employeeId])
+  @@index([tenantId, startDate, endDate])
 }

@@ -1,10 +1,14 @@
 
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { PrismaService } from '../../prisma/prisma.services';
 import { JwtService } from '@nestjs/jwt';
-import { Role, UserStatus } from '@prisma/client';
+import { EmployeeStatus, Role, UserStatus } from '@prisma/client';
 import { createHash } from 'crypto';
 
 describe('AuthService', () => {
@@ -13,6 +17,11 @@ describe('AuthService', () => {
   const txMock = {
     invitation: { updateMany: jest.fn() },
     user: { create: jest.fn() },
+    employee: {
+      findFirst: jest.fn(),
+      updateMany: jest.fn(),
+      create: jest.fn(),
+    },
   };
 
   const prismaMock = {
@@ -30,7 +39,11 @@ describe('AuthService', () => {
   const jwtMock = { sign: jest.fn() };
 
   beforeEach(async () => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
+
+    txMock.employee.findFirst.mockResolvedValue(null);
+    txMock.employee.updateMany.mockResolvedValue({ count: 1 });
+    txMock.employee.create.mockResolvedValue({ id: 'employee-1' });
 
     prismaMock.$transaction.mockImplementation(
       (callback: (tx: typeof txMock) => unknown) => callback(txMock),
@@ -104,7 +117,7 @@ describe('AuthService', () => {
       expect(prismaMock.invitation.findUnique).not.toHaveBeenCalled();
     });
 
-    it('should register using trusted invitation details', async () => {
+    it('should register and create an employee profile when none exists', async () => {
       const token = 'test-invitation-token';
 
       const invitation = {
@@ -142,7 +155,7 @@ describe('AuthService', () => {
       });
 
       expect(txMock.invitation.updateMany).toHaveBeenCalled();
-
+      
       const createCall = txMock.user.create.mock.calls[0][0];
 
       expect(createCall.data.tenantId).toBe(invitation.tenantId);
@@ -151,7 +164,82 @@ describe('AuthService', () => {
       expect(createCall.data.status).toBe(UserStatus.ACTIVE);
       expect(createCall.data.passwordHash).not.toBe('SecurePassword123');
 
+      expect(txMock.employee.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          tenantId: invitation.tenantId,
+          userId: 'user-1',
+          fullName: invitation.fullName,
+          workEmail: invitation.email,
+          status: EmployeeStatus.ACTIVE,
+        }),
+      });
+
       expect(result.user.id).toBe('user-1');
+    });
+
+    it('should link an existing unlinked employee profile', async () => {
+      const invitation = {
+        id: 'inv-5',
+        tenantId: 'tenant-1',
+        fullName: 'Existing Employee',
+        email: 'existing@example.com',
+        role: Role.EMPLOYEE,
+        acceptedAt: null,
+        expiresAt: new Date(Date.now() + 86400000),
+      };
+
+      prismaMock.invitation.findUnique.mockResolvedValue(invitation);
+      txMock.invitation.updateMany.mockResolvedValue({ count: 1 });
+      txMock.user.create.mockResolvedValue({ id: 'user-5' });
+
+      txMock.employee.findFirst.mockResolvedValue({
+        id: 'employee-5',
+        userId: null,
+      });
+
+      const result = await service.register({
+        invitationToken: 'existing-profile-token',
+        password: 'SecurePassword123',
+      });
+
+      expect(txMock.employee.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'employee-5',
+          tenantId: 'tenant-1',
+          userId: null,
+        },
+        data: { userId: 'user-5' },
+      });
+
+      expect(txMock.employee.create).not.toHaveBeenCalled();
+      expect(result.user.id).toBe('user-5');
+    });
+
+    it('should reject linking an employee profile already connected to another user', async () => {
+      prismaMock.invitation.findUnique.mockResolvedValue({
+        id: 'inv-6',
+        tenantId: 'tenant-1',
+        fullName: 'Existing Employee',
+        email: 'existing@example.com',
+        role: Role.EMPLOYEE,
+        acceptedAt: null,
+        expiresAt: new Date(Date.now() + 86400000),
+      });
+
+      txMock.invitation.updateMany.mockResolvedValue({ count: 1 });
+      txMock.user.create.mockResolvedValue({ id: 'user-6' });
+
+      txMock.employee.findFirst.mockResolvedValue({
+        id: 'employee-6',
+        userId: 'another-user',
+      });
+
+      await expect(
+        service.register({
+          invitationToken: 'already-linked-token',
+          password: 'SecurePassword123',
+        }),
+      ).rejects.toThrow(ConflictException);
     });
 
     it('should reject registration if invitation was claimed concurrently', async () => {
@@ -175,6 +263,7 @@ describe('AuthService', () => {
       ).rejects.toThrow(BadRequestException);
 
       expect(txMock.user.create).not.toHaveBeenCalled();
+      expect(txMock.employee.create).not.toHaveBeenCalled();
     });
   });
 

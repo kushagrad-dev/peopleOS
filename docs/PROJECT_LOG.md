@@ -355,3 +355,40 @@ Note: These are unit tests using mocked dependencies. They do not replace full d
 - TypeScript check: Passed.
 - Automated tests: 18 passed across 5 suites.
 - NestJS production build: Passed.
+
+## Leave Management — December 2026
+
+### Implemented
+- Employee leave application with CASUAL, SICK, EARNED and UNPAID leave types.
+- Employees can view their own leave requests.
+- OWNER, ADMIN and HR_MANAGER can view tenant leave requests.
+- Authorized reviewers can approve or reject pending requests.
+- Employees can cancel their own pending requests.
+- Prevents overlapping pending or approved leave requests for the same employee.
+- Prevents reviewers from reviewing their own leave requests.
+- Tenant-scoped leave access and updates.
+- Date-only validation and reason validation.
+- Employee profiles are automatically linked or created during invitation registration.
+
+### Verification
+- TypeScript check (`npx tsc --noEmit`): Passed.
+- Jest: 6 suites passed, 32 tests passed.
+- Production build (`npm run build`): Passed.
+- Live PostgreSQL health check: Passed.
+- Employee leave submission: HTTP 201.
+- Employee leave history: HTTP 200.
+- Owner leave listing: HTTP 200.
+- Owner approval: HTTP 200.
+- Employee review attempt: HTTP 403.
+- Overlapping leave submission: HTTP 409.
+- Employee cancellation: Successful.
+- Database confirmed APPROVED and CANCELLED statuses.
+
+### Known limitations
+- No leave balance calculations.
+- No public holiday or working-day calendar.
+- Concurrent overlapping submissions are not yet protected by a database-level exclusion constraint.
+- Automated tests use mocked Prisma operations; live API checks separately verified the real PostgreSQL workflow.
+
+### Git
+- Leave Management milestone: Pending commit and push.

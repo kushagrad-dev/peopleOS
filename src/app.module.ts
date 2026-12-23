@@ -1,7 +1,7 @@
 
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-
+import { LeavesModule } from './modules/leaves/leaves.module';
 import { HealthModule } from './modules/health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { TenantsModule } from './modules/tenants/tenants.module';
@@ -19,7 +19,7 @@ import { AuthModule } from './modules/auth/auth.module';
     TenantsModule,
     EmployeesModule,
     DepartmentsModule,
-    AuthModule,
+    AuthModule,LeavesModule,
   ],
 })
 export class AppModule {}

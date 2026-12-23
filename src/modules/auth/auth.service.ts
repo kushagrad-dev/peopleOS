@@ -7,7 +7,13 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 
-import { Prisma, Role, UserStatus } from '@prisma/client';
+
+import {
+  EmployeeStatus,
+  Prisma,
+  Role,
+  UserStatus,
+} from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma/prisma.services';
@@ -124,6 +130,7 @@ export class AuthService {
     };
   }
 
+
   // REGISTER USING AN INVITATION TOKEN
   async register(body: {
     invitationToken: string;
@@ -169,7 +176,7 @@ export class AuthService {
 
     try {
       const user = await this.prisma.$transaction(async (tx) => {
-        // Claim the invitation atomically to prevent reuse.
+        // 1. Atomically claim the invitation.
         const claimedInvitation = await tx.invitation.updateMany({
           where: {
             id: invitation.id,
@@ -189,8 +196,8 @@ export class AuthService {
           );
         }
 
-        // Create the account using trusted invitation details.
-        return tx.user.create({
+        // 2. Create the user account.
+        const newUser = await tx.user.create({
           data: {
             tenantId: invitation.tenantId,
             fullName: invitation.fullName,
@@ -209,6 +216,61 @@ export class AuthService {
             createdAt: true,
           },
         });
+
+        // 3. Find an existing employee profile.
+        const existingEmployee = await tx.employee.findFirst({
+          where: {
+            tenantId: invitation.tenantId,
+            workEmail: {
+              equals: invitation.email,
+              mode: 'insensitive',
+            },
+          },
+        });
+
+        if (existingEmployee) {
+          if (existingEmployee.userId) {
+            throw new ConflictException(
+              'This employee profile is already linked to another account',
+            );
+          }
+
+          // 4. Link the existing profile.
+          const linkedEmployee = await tx.employee.updateMany({
+            where: {
+              id: existingEmployee.id,
+              tenantId: invitation.tenantId,
+              userId: null,
+            },
+            data: {
+              userId: newUser.id,
+            },
+          });
+
+          if (linkedEmployee.count !== 1) {
+            throw new ConflictException(
+              'Unable to link the employee profile',
+            );
+          }
+        } else {
+          // 5. Create a profile if one does not exist.
+          const employeeCode = `EMP-${randomBytes(4)
+            .toString('hex')
+            .toUpperCase()}`;
+
+          await tx.employee.create({
+            data: {
+              tenantId: invitation.tenantId,
+              userId: newUser.id,
+              employeeCode,
+              fullName: invitation.fullName,
+              workEmail: invitation.email,
+              status: EmployeeStatus.ACTIVE,
+            },
+          });
+        }
+
+        return newUser;
       });
 
       return {
@@ -221,7 +283,7 @@ export class AuthService {
         error.code === 'P2002'
       ) {
         throw new ConflictException(
-          'A user with this email already exists in this company',
+          'A user or employee with this email or employee code already exists',
         );
       }
 
