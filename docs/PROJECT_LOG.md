@@ -300,3 +300,39 @@ Invitation-based onboarding ensures that an authorized company user controls who
 ### Git
 - Commit: Pending.
 - GitHub push: Pending.
+
+## Automated Testing and Build Verification — 24 December 2026
+
+### Jest configuration
+- Added root-level `jest.config.js` for TypeScript unit tests using `ts-jest`.
+- Configured Jest to run tests from `src/` and ignore generated `dist/` files.
+- Aligned `@nestjs/jwt` and `@nestjs/passport` dependencies with the NestJS CommonJS/Jest setup.
+
+### Automated test results
+
+Command: `npm test -- --runInBand`
+
+**Result: 5 test suites passed, 12 tests passed.**
+
+Coverage includes:
+- AuthService registration and invitation validation.
+- Invalid, expired and previously accepted invitation rejection.
+- Password length validation.
+- Successful invitation-based registration.
+- Tenant, email, name and role assignment from trusted invitation data.
+- Password hashing verification.
+- Atomic invitation-claim failure handling.
+- Employee invitation permission restrictions.
+- Controller-level dependency and initialization checks for authentication, employees, departments and tenants.
+
+Note: These are unit tests using mocked dependencies. They do not replace full database integration or end-to-end tests.
+
+### Build verification
+- Command: `npm run build`
+- Result: Successful NestJS production compilation.
+
+### Current verification status
+- Automated tests: 12/12 passed.
+- Production build: Passed.
+- Manual API security and tenant-isolation checks: Previously passed.
+- Git commit and push: Pending.

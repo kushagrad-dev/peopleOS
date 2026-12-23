@@ -1,12 +1,47 @@
+
 import { Test, TestingModule } from '@nestjs/testing';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { AuthService } from './auth.service';
+import { PrismaService } from '../../prisma/prisma.services';
+import { JwtService } from '@nestjs/jwt';
+import { Role, UserStatus } from '@prisma/client';
+import { createHash } from 'crypto';
 
 describe('AuthService', () => {
   let service: AuthService;
 
+  const txMock = {
+    invitation: { updateMany: jest.fn() },
+    user: { create: jest.fn() },
+  };
+
+  const prismaMock = {
+    user: {
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+    },
+    invitation: {
+      create: jest.fn(),
+      findUnique: jest.fn(),
+    },
+    $transaction: jest.fn(),
+  };
+
+  const jwtMock = { sign: jest.fn() };
+
   beforeEach(async () => {
+    jest.clearAllMocks();
+
+    prismaMock.$transaction.mockImplementation(
+      (callback: (tx: typeof txMock) => unknown) => callback(txMock),
+    );
+
     const module: TestingModule = await Test.createTestingModule({
-      providers: [AuthService],
+      providers: [
+        AuthService,
+        { provide: PrismaService, useValue: prismaMock },
+        { provide: JwtService, useValue: jwtMock },
+      ],
     }).compile();
 
     service = module.get<AuthService>(AuthService);
@@ -14,5 +49,151 @@ describe('AuthService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  describe('register', () => {
+    it('should reject an invalid invitation token', async () => {
+      prismaMock.invitation.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.register({
+          invitationToken: 'invalid-token',
+          password: 'Password123',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should reject an already accepted invitation', async () => {
+      prismaMock.invitation.findUnique.mockResolvedValue({
+        id: 'inv-1',
+        acceptedAt: new Date(),
+        expiresAt: new Date(Date.now() + 86400000),
+      });
+
+      await expect(
+        service.register({
+          invitationToken: 'used-token',
+          password: 'Password123',
+        }),
+      ).rejects.toThrow('This invitation has already been used');
+    });
+
+    it('should reject an expired invitation', async () => {
+      prismaMock.invitation.findUnique.mockResolvedValue({
+        id: 'inv-2',
+        acceptedAt: null,
+        expiresAt: new Date(Date.now() - 86400000),
+      });
+
+      await expect(
+        service.register({
+          invitationToken: 'expired-token',
+          password: 'Password123',
+        }),
+      ).rejects.toThrow('This invitation has expired');
+    });
+
+    it('should reject a password shorter than 8 characters', async () => {
+      await expect(
+        service.register({
+          invitationToken: 'valid-token',
+          password: 'short',
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(prismaMock.invitation.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('should register using trusted invitation details', async () => {
+      const token = 'test-invitation-token';
+
+      const invitation = {
+        id: 'inv-3',
+        tenantId: 'tenant-1',
+        fullName: 'Test Employee',
+        email: 'employee@example.com',
+        role: Role.EMPLOYEE,
+        acceptedAt: null,
+        expiresAt: new Date(Date.now() + 86400000),
+      };
+
+      prismaMock.invitation.findUnique.mockResolvedValue(invitation);
+      txMock.invitation.updateMany.mockResolvedValue({ count: 1 });
+
+      txMock.user.create.mockResolvedValue({
+        id: 'user-1',
+        tenantId: invitation.tenantId,
+        fullName: invitation.fullName,
+        email: invitation.email,
+        role: invitation.role,
+        status: UserStatus.ACTIVE,
+        createdAt: new Date(),
+      });
+
+      const result = await service.register({
+        invitationToken: token,
+        password: 'SecurePassword123',
+      });
+
+      expect(prismaMock.invitation.findUnique).toHaveBeenCalledWith({
+        where: {
+          tokenHash: createHash('sha256').update(token).digest('hex'),
+        },
+      });
+
+      expect(txMock.invitation.updateMany).toHaveBeenCalled();
+
+      const createCall = txMock.user.create.mock.calls[0][0];
+
+      expect(createCall.data.tenantId).toBe(invitation.tenantId);
+      expect(createCall.data.email).toBe(invitation.email);
+      expect(createCall.data.role).toBe(Role.EMPLOYEE);
+      expect(createCall.data.status).toBe(UserStatus.ACTIVE);
+      expect(createCall.data.passwordHash).not.toBe('SecurePassword123');
+
+      expect(result.user.id).toBe('user-1');
+    });
+
+    it('should reject registration if invitation was claimed concurrently', async () => {
+      prismaMock.invitation.findUnique.mockResolvedValue({
+        id: 'inv-4',
+        tenantId: 'tenant-1',
+        fullName: 'Test Employee',
+        email: 'employee@example.com',
+        role: Role.EMPLOYEE,
+        acceptedAt: null,
+        expiresAt: new Date(Date.now() + 86400000),
+      });
+
+      txMock.invitation.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.register({
+          invitationToken: 'race-token',
+          password: 'SecurePassword123',
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(txMock.user.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('createInvitation', () => {
+    it('should prevent employees from inviting users', async () => {
+      await expect(
+        service.createInvitation(
+          {
+            userId: 'user-1',
+            tenantId: 'tenant-1',
+            role: Role.EMPLOYEE,
+          },
+          {
+            fullName: 'New Employee',
+            email: 'new@example.com',
+            role: Role.EMPLOYEE,
+          },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+    });
   });
 });
