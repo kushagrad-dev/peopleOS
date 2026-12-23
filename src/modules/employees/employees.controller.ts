@@ -12,7 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
-import { Prisma, Role, EmployeeStatus } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.services';
 
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -45,14 +45,6 @@ export class EmployeesController {
       throw new BadRequestException(
         'At least one field is required to update',
       );
-    }
-
-    const existingEmployee = await this.prisma.employee.findFirst({
-      where: { id, tenantId: user.tenantId },
-    });
-
-    if (!existingEmployee) {
-      throw new NotFoundException('Employee not found');
     }
 
     const data: Prisma.EmployeeUncheckedUpdateInput = {};
@@ -95,9 +87,23 @@ export class EmployeesController {
     }
 
     try {
-      const employee = await this.prisma.employee.update({
-        where: { id },
+      const result = await this.prisma.employee.updateMany({
+        where: {
+          id,
+          tenantId: user.tenantId,
+        },
         data,
+      });
+
+      if (result.count !== 1) {
+        throw new NotFoundException('Employee not found');
+      }
+
+      const employee = await this.prisma.employee.findFirst({
+        where: {
+          id,
+          tenantId: user.tenantId,
+        },
       });
 
       return {
@@ -126,17 +132,25 @@ export class EmployeesController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() body: UpdateEmployeeStatusDto,
   ) {
-    const existingEmployee = await this.prisma.employee.findFirst({
-      where: { id, tenantId: user.tenantId },
+    const result = await this.prisma.employee.updateMany({
+      where: {
+        id,
+        tenantId: user.tenantId,
+      },
+      data: {
+        status: body.status,
+      },
     });
 
-    if (!existingEmployee) {
+    if (result.count !== 1) {
       throw new NotFoundException('Employee not found');
     }
 
-    const employee = await this.prisma.employee.update({
-      where: { id },
-      data: { status: body.status },
+    const employee = await this.prisma.employee.findFirst({
+      where: {
+        id,
+        tenantId: user.tenantId,
+      },
     });
 
     return {

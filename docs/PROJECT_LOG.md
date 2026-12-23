@@ -336,3 +336,22 @@ Note: These are unit tests using mocked dependencies. They do not replace full d
 - Production build: Passed.
 - Manual API security and tenant-isolation checks: Previously passed.
 - Git commit and push: Pending.
+## Tenant-Scoped Atomic Updates
+
+### Changes
+- Replaced employee detail updates with atomic Prisma updateMany operations scoped by employee ID and tenant ID.
+- Replaced employee status updates with atomic tenant-scoped operations.
+- Replaced department updates with atomic operations scoped by department ID and tenant ID.
+- Added affected-row checks to return 404 when no tenant-owned record matches.
+- Re-fetch updated records using tenant-scoped queries.
+
+### Tests
+- Verified employee updates include both employee ID and tenant ID.
+- Verified employee status updates include both employee ID and tenant ID.
+- Verified department updates include both department ID and tenant ID.
+- Verified unmatched tenant records return 404.
+
+### Verification
+- TypeScript check: Passed.
+- Automated tests: 18 passed across 5 suites.
+- NestJS production build: Passed.

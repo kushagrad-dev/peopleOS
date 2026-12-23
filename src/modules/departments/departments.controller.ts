@@ -92,23 +92,25 @@ export class DepartmentsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() body: UpdateDepartmentDto,
   ) {
-    const existingDepartment =
-      await this.prisma.department.findFirst({
+    try {
+      const result = await this.prisma.department.updateMany({
         where: {
           id,
           tenantId: user.tenantId,
         },
-      });
-
-    if (!existingDepartment) {
-      throw new NotFoundException('Department not found');
-    }
-
-    try {
-      const department = await this.prisma.department.update({
-        where: { id },
         data: {
           name: body.name,
+        },
+      });
+
+      if (result.count !== 1) {
+        throw new NotFoundException('Department not found');
+      }
+
+      const department = await this.prisma.department.findFirst({
+        where: {
+          id,
+          tenantId: user.tenantId,
         },
       });
 
@@ -136,23 +138,22 @@ export class DepartmentsController {
     @Param('id') id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const department =
-      await this.prisma.department.findFirst({
-        where: {
-          id,
-          tenantId: user.tenantId,
-        },
-        include: {
-          employees: {
-            where: {
-              tenantId: user.tenantId,
-            },
-            orderBy: {
-              createdAt: 'desc',
-            },
+    const department = await this.prisma.department.findFirst({
+      where: {
+        id,
+        tenantId: user.tenantId,
+      },
+      include: {
+        employees: {
+          where: {
+            tenantId: user.tenantId,
+          },
+          orderBy: {
+            createdAt: 'desc',
           },
         },
-      });
+      },
+    });
 
     if (!department) {
       throw new NotFoundException('Department not found');
