@@ -392,3 +392,18 @@ Note: These are unit tests using mocked dependencies. They do not replace full d
 
 ### Git
 - Leave Management milestone: Pending commit and push.
+## Frontend Dashboard - December 2026
+
+### Implemented
+The authenticated workspace now loads a role-aware overview. OWNER, ADMIN and HR_MANAGER see employee, department and leave counts; other users see their own leave counts. API health is also displayed. The data comes from existing APIs, not sample records.
+
+The overview includes loading and error states and a Refresh action. The welcome copy was updated to reflect successful authentication.
+
+### Verification
+The frontend production build (`npm run build` in `frontend`) passed. The login page rendered at localhost:5173 and an empty submission triggered required-field validation. The authenticated dashboard and live API responses have not yet been tested.
+
+### Remaining work
+The dashboard is an initial milestone, not the complete frontend. Employee, department, leave, attendance, AI HR and billing interfaces remain to be implemented and tested. The existing Vite server was already running at port 5173; a second dev server was blocked by its lock.
+
+### Git
+The frontend was previously untracked. Its first commit captures the pre-existing frontend files as well as this dashboard change. Environment files are excluded.
