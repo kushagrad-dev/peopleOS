@@ -407,3 +407,13 @@ The dashboard is an initial milestone, not the complete frontend. Employee, depa
 
 ### Git
 The frontend was previously untracked. Its first commit captures the pre-existing frontend files as well as this dashboard change. Environment files are excluded.
+
+## Employee Directory - December 2026
+
+Added a role-gated employee directory to the authenticated dashboard. It loads employees and departments, supports search and department filtering, and provides create and edit forms using the existing employee API. Refresh, loading, validation and error states are included.
+
+### Verification
+In `frontend`, `npm run build` passed. `npm run lint` reported 0 errors and 1 React hooks warning on the initial directory load effect; the state updates occur after the API requests. Authenticated UI and live create/edit flows have not yet been tested.
+
+### Remaining work
+Department, leave, attendance, AI HR and billing interfaces remain to be implemented and tested. The employee API does not currently support clearing an existing department or joining date through the update form.

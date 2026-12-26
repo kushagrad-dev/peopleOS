@@ -1,104 +1,210 @@
-import { useEffect, useState } from 'react'
-import axios from 'axios'
-import { Building2, LockKeyhole, Mail, ArrowRight, Loader2, Users, ShieldCheck } from 'lucide-react'
-import api from './lib/api'
+import EmployeeDirectory from "./EmployeeDirectory";
+import { useEffect, useState } from "react";
+import axios from "axios";
+import {
+  Building2,
+  LockKeyhole,
+  Mail,
+  ArrowRight,
+  Loader2,
+  Users,
+  ShieldCheck,
+} from "lucide-react";
+import api from "./lib/api";
 
 type User = {
-  id: string
-  tenantId: string
-  fullName: string
-  email: string
-  role: string
-  status: string
-}
+  id: string;
+  tenantId: string;
+  fullName: string;
+  email: string;
+  role: string;
+  status: string;
+};
 
 type LoginResponse = {
-  message: string
-  accessToken: string
-  user: User
-}
+  message: string;
+  accessToken: string;
+  user: User;
+};
 type DashboardStats = {
-  employees: number
-  departments: number
-  pendingLeaves: number
-  totalLeaves: number
-  systemStatus: string
-}
+  employees: number;
+  departments: number;
+  pendingLeaves: number;
+  totalLeaves: number;
+  systemStatus: string;
+};
 
 const initialStats: DashboardStats = {
   employees: 0,
   departments: 0,
   pendingLeaves: 0,
   totalLeaves: 0,
-  systemStatus: 'Checking...',
-}
+  systemStatus: "Checking...",
+};
 
 function App() {
-  const [tenantId, setTenantId] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [user, setUser] = useState<User | null>(null)
-  const [stats, setStats] = useState(initialStats)
-  const [dashboardLoading, setDashboardLoading] = useState(false)
-  const [dashboardError, setDashboardError] = useState('')
-  const [overviewVersion, setOverviewVersion] = useState(0)
-  const isHR = !!user && ['OWNER', 'ADMIN', 'HR_MANAGER'].includes(user.role)
-  useEffect(() => { if (!user) return; let cancelled = false; const loadOverview = async () => { setDashboardLoading(true); setDashboardError(''); try { const [health, leave, employees, departments] = await Promise.all([api.get<{ status: string }>('/health'), api.get<{ totalRequests: number; leaves: { status: string }[] }>(isHR ? '/leaves' : '/leaves/my'), isHR ? api.get<{ totalEmployees: number }>('/employees') : Promise.resolve(null), isHR ? api.get<{ totalDepartments: number }>('/departments') : Promise.resolve(null)]); if (!cancelled) setStats({ employees: employees?.data.totalEmployees ?? 0, departments: departments?.data.totalDepartments ?? 0, pendingLeaves: leave.data.leaves.filter((item) => item.status === 'PENDING').length, totalLeaves: leave.data.totalRequests, systemStatus: health.data.status === 'ok' ? 'Online' : 'Unavailable' }); } catch { if (!cancelled) setDashboardError('Unable to load the overview. Please try again.'); } finally { if (!cancelled) setDashboardLoading(false); } }; void loadOverview(); return () => { cancelled = true }; }, [user, isHR, overviewVersion])
+  const [tenantId, setTenantId] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [stats, setStats] = useState(initialStats);
+  const [dashboardLoading, setDashboardLoading] = useState(false);
+  const [dashboardError, setDashboardError] = useState("");
+  const [overviewVersion, setOverviewVersion] = useState(0);
+  const isHR = !!user && ["OWNER", "ADMIN", "HR_MANAGER"].includes(user.role);
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    const loadOverview = async () => {
+      setDashboardLoading(true);
+      setDashboardError("");
+      try {
+        const [health, leave, employees, departments] = await Promise.all([
+          api.get<{ status: string }>("/health"),
+          api.get<{ totalRequests: number; leaves: { status: string }[] }>(
+            isHR ? "/leaves" : "/leaves/my",
+          ),
+          isHR
+            ? api.get<{ totalEmployees: number }>("/employees")
+            : Promise.resolve(null),
+          isHR
+            ? api.get<{ totalDepartments: number }>("/departments")
+            : Promise.resolve(null),
+        ]);
+        if (!cancelled)
+          setStats({
+            employees: employees?.data.totalEmployees ?? 0,
+            departments: departments?.data.totalDepartments ?? 0,
+            pendingLeaves: leave.data.leaves.filter(
+              (item) => item.status === "PENDING",
+            ).length,
+            totalLeaves: leave.data.totalRequests,
+            systemStatus:
+              health.data.status === "ok" ? "Online" : "Unavailable",
+          });
+      } catch {
+        if (!cancelled)
+          setDashboardError("Unable to load the overview. Please try again.");
+      } finally {
+        if (!cancelled) setDashboardLoading(false);
+      }
+    };
+    void loadOverview();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, isHR, overviewVersion]);
 
   async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError('')
-    setLoading(true)
+    event.preventDefault();
+    setError("");
+    setLoading(true);
 
     try {
-      const response = await api.post<LoginResponse>('/auth/login', {
+      const response = await api.post<LoginResponse>("/auth/login", {
         tenantId: tenantId.trim(),
         email: email.trim(),
         password,
-      })
+      });
 
-      sessionStorage.setItem('peopleos_token', response.data.accessToken)
-      setUser(response.data.user)
-      setPassword('')
+      sessionStorage.setItem("peopleos_token", response.data.accessToken);
+      setUser(response.data.user);
+      setPassword("");
     } catch (err) {
       if (axios.isAxiosError(err)) {
         setError(
           err.response?.data?.message ||
-          'Unable to connect. Please check your details and try again.',
-        )
+            "Unable to connect. Please check your details and try again.",
+        );
       } else {
-        setError('Something went wrong. Please try again.')
+        setError("Something went wrong. Please try again.");
       }
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
   }
 
   function handleLogout() {
-    sessionStorage.removeItem('peopleos_token')
-    setUser(null)
-    setTenantId('')
-    setEmail('')
-    setPassword('')
+    sessionStorage.removeItem("peopleos_token");
+    setUser(null);
+    setTenantId("");
+    setEmail("");
+    setPassword("");
   }
 
   if (user) {
     return (
       <main className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <section className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+        <section className="w-full max-w-5xl rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
           <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600 text-white">
             <Building2 size={25} />
           </div>
-          <p className="text-sm font-medium text-indigo-600">PEOPLEOS WORKSPACE</p>
+          <p className="text-sm font-medium text-indigo-600">
+            PEOPLEOS WORKSPACE
+          </p>
           <h1 className="mt-2 text-3xl font-bold text-slate-900">
             Welcome, {user.fullName}
           </h1>
           <p className="mt-2 text-slate-500">
             You have successfully authenticated with PeopleOS.
           </p>
-          <div className="mt-8" aria-live="polite"><div className="flex items-center justify-between"><h2 className="text-lg font-semibold text-slate-900">Overview</h2><button type="button" onClick={() => setOverviewVersion((version) => version + 1)} disabled={dashboardLoading} className="text-sm font-medium text-indigo-600 disabled:opacity-50">Refresh</button></div>{dashboardLoading ? <p className="mt-4 text-sm text-slate-500">Loading overview...</p> : dashboardError ? <p role="alert" className="mt-4 text-sm text-red-700">{dashboardError}</p> : <div className="mt-4 grid grid-cols-2 gap-3">{[...(isHR ? [{ label: 'Employees', value: stats.employees }, { label: 'Departments', value: stats.departments }] : []), { label: isHR ? 'Pending requests' : 'My pending requests', value: stats.pendingLeaves }, { label: isHR ? 'Leave requests' : 'My leave requests', value: stats.totalLeaves }, { label: 'API status', value: stats.systemStatus }].map(({ label, value }) => <div key={label} className="rounded-xl border border-slate-200 p-4"><p className="text-sm text-slate-500">{label}</p><p className="mt-1 text-xl font-semibold text-slate-900">{value}</p></div>)}</div>}</div>
+          <div className="mt-8" aria-live="polite">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-slate-900">Overview</h2>
+              <button
+                type="button"
+                onClick={() => setOverviewVersion((version) => version + 1)}
+                disabled={dashboardLoading}
+                className="text-sm font-medium text-indigo-600 disabled:opacity-50"
+              >
+                Refresh
+              </button>
+            </div>
+            {dashboardLoading ? (
+              <p className="mt-4 text-sm text-slate-500">Loading overview...</p>
+            ) : dashboardError ? (
+              <p role="alert" className="mt-4 text-sm text-red-700">
+                {dashboardError}
+              </p>
+            ) : (
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                {[
+                  ...(isHR
+                    ? [
+                        { label: "Employees", value: stats.employees },
+                        { label: "Departments", value: stats.departments },
+                      ]
+                    : []),
+                  {
+                    label: isHR ? "Pending requests" : "My pending requests",
+                    value: stats.pendingLeaves,
+                  },
+                  {
+                    label: isHR ? "Leave requests" : "My leave requests",
+                    value: stats.totalLeaves,
+                  },
+                  { label: "API status", value: stats.systemStatus },
+                ].map(({ label, value }) => (
+                  <div
+                    key={label}
+                    className="rounded-xl border border-slate-200 p-4"
+                  >
+                    <p className="text-sm text-slate-500">{label}</p>
+                    <p className="mt-1 text-xl font-semibold text-slate-900">
+                      {value}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          {isHR && (
+            <EmployeeDirectory
+              onChanged={() => setOverviewVersion((version) => version + 1)}
+            />
+          )}
 
           <div className="mt-8 space-y-4 rounded-xl bg-slate-50 p-5">
             <div className="flex items-center gap-3 text-slate-700">
@@ -123,7 +229,7 @@ function App() {
           </button>
         </section>
       </main>
-    )
+    );
   }
 
   return (
@@ -150,19 +256,24 @@ function App() {
             <span className="block text-indigo-400">work better.</span>
           </h1>
           <p className="mt-6 max-w-md text-lg leading-8 text-slate-400">
-            A unified workspace to manage your people, teams and everyday HR operations.
+            A unified workspace to manage your people, teams and everyday HR
+            operations.
           </p>
 
           <div className="mt-12 grid grid-cols-2 gap-4">
             <div className="rounded-xl border border-white/10 bg-white/5 p-5">
               <Users className="mb-3 text-indigo-400" size={23} />
               <p className="font-semibold">People management</p>
-              <p className="mt-1 text-sm text-slate-400">Your team, organized.</p>
+              <p className="mt-1 text-sm text-slate-400">
+                Your team, organized.
+              </p>
             </div>
             <div className="rounded-xl border border-white/10 bg-white/5 p-5">
               <ShieldCheck className="mb-3 text-indigo-400" size={23} />
               <p className="font-semibold">Secure workspace</p>
-              <p className="mt-1 text-sm text-slate-400">Built around your company.</p>
+              <p className="mt-1 text-sm text-slate-400">
+                Built around your company.
+              </p>
             </div>
           </div>
         </div>
@@ -196,11 +307,17 @@ function App() {
 
           <form onSubmit={handleLogin} className="space-y-5">
             <div>
-              <label htmlFor="tenantId" className="mb-2 block text-sm font-semibold text-slate-700">
+              <label
+                htmlFor="tenantId"
+                className="mb-2 block text-sm font-semibold text-slate-700"
+              >
                 Company / Tenant ID
               </label>
               <div className="relative">
-                <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={19} />
+                <Building2
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                  size={19}
+                />
                 <input
                   id="tenantId"
                   required
@@ -213,11 +330,17 @@ function App() {
             </div>
 
             <div>
-              <label htmlFor="email" className="mb-2 block text-sm font-semibold text-slate-700">
+              <label
+                htmlFor="email"
+                className="mb-2 block text-sm font-semibold text-slate-700"
+              >
                 Work email
               </label>
               <div className="relative">
-                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={19} />
+                <Mail
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                  size={19}
+                />
                 <input
                   id="email"
                   type="email"
@@ -232,11 +355,17 @@ function App() {
             </div>
 
             <div>
-              <label htmlFor="password" className="mb-2 block text-sm font-semibold text-slate-700">
+              <label
+                htmlFor="password"
+                className="mb-2 block text-sm font-semibold text-slate-700"
+              >
                 Password
               </label>
               <div className="relative">
-                <LockKeyhole className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={19} />
+                <LockKeyhole
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                  size={19}
+                />
                 <input
                   id="password"
                   type="password"
@@ -251,7 +380,10 @@ function App() {
             </div>
 
             {error && (
-              <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+              >
                 {error}
               </div>
             )}
@@ -281,7 +413,7 @@ function App() {
         </div>
       </section>
     </main>
-  )
+  );
 }
 
-export default App
+export default App;
