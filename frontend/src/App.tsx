@@ -1,3 +1,5 @@
+import MyLeaveRequests from "./MyLeaveRequests";
+import TeamLeaveRequests from "./TeamLeaveRequests";
 import EmployeeDirectory from "./EmployeeDirectory";
 import { useEffect, useState } from "react";
 import axios from "axios";
@@ -205,6 +207,17 @@ function App() {
               onChanged={() => setOverviewVersion((version) => version + 1)}
             />
           )}
+          <div className="mt-8 space-y-4">
+            <MyLeaveRequests
+              onChanged={() => setOverviewVersion((version) => version + 1)}
+            />
+            {isHR && (
+              <TeamLeaveRequests
+                key={overviewVersion}
+                onChanged={() => setOverviewVersion((version) => version + 1)}
+              />
+            )}
+          </div>
 
           <div className="mt-8 space-y-4 rounded-xl bg-slate-50 p-5">
             <div className="flex items-center gap-3 text-slate-700">

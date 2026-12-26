@@ -427,3 +427,13 @@ Added department listing, creation and renaming to the role-gated employee area 
 
 ### Remaining work
 Leave, attendance, AI HR and billing interfaces remain to be implemented and tested.
+
+## Leave Management - December 2026
+
+Added a personal leave section for authenticated users to request leave, see status and review notes, and cancel pending requests. HR roles can view the team list and approve or reject pending requests with an optional note. The team view excludes the user's own requests from review and refreshes after personal leave changes. API errors, loading states and basic form validation are shown.
+
+### Verification
+In `frontend`, `npm run build` passed; `npm run lint` reported 0 errors and 3 React hooks warnings on initial load effects (employee directory and the two leave views). Authenticated UI and live submit, cancel and review flows have not been tested.
+
+### Remaining work
+Attendance, AI HR and billing interfaces remain to be implemented and tested. Verify all authenticated flows against a test tenant.
