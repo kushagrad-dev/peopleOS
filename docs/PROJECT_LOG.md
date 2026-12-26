@@ -449,3 +449,13 @@ In `frontend`, `npm run build` passed and `npm run lint` reported 0 errors and 3
 
 ### Remaining work
 Test authenticated flows and registration against a test tenant. Attendance, AI HR and billing have no implemented backend modules yet; their interfaces remain to be implemented and tested once contracts are available.
+
+## Workspace Creation - December 2026
+
+Added a workspace creation form from sign-in for the existing tenant endpoint. It collects company and owner details, checks password confirmation, and returns the new tenant ID and owner email to sign-in without automatically logging in.
+
+### Verification
+In `frontend`, `npm run build` passed. `npm run lint` reported 0 errors and 3 React hooks warnings. In the browser, the creation form opened, required-field validation worked, and Back to sign in returned to login. A live workspace creation and the success handoff were not tested; no workspace was created.
+
+### Remaining work
+Test the complete creation flow against a test tenant. Attendance, AI HR and billing still need backend contracts and interfaces.

@@ -1,3 +1,4 @@
+import CreateWorkspace from "./CreateWorkspace";
 import AcceptInvitation from "./AcceptInvitation";
 import MyLeaveRequests from "./MyLeaveRequests";
 import TeamLeaveRequests from "./TeamLeaveRequests";
@@ -47,6 +48,7 @@ const initialStats: DashboardStats = {
 
 function App() {
   const [acceptingInvitation, setAcceptingInvitation] = useState(false);
+  const [creatingWorkspace, setCreatingWorkspace] = useState(false);
   const [tenantId, setTenantId] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -274,6 +276,18 @@ function App() {
       </main>
     );
   }
+  if (creatingWorkspace)
+    return (
+      <CreateWorkspace
+        onBack={() => setCreatingWorkspace(false)}
+        onCreated={({ tenantId, email }) => {
+          setTenantId(tenantId);
+          setEmail(email);
+          setError("");
+          setCreatingWorkspace(false);
+        }}
+      />
+    );
   if (acceptingInvitation) {
     return (
       <AcceptInvitation
@@ -471,6 +485,16 @@ function App() {
             className="mx-auto mt-6 block text-sm font-medium text-indigo-600 hover:underline"
           >
             Have an invitation? Create your account
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setError("");
+              setCreatingWorkspace(true);
+            }}
+            className="mx-auto mt-3 block text-sm font-medium text-indigo-600 hover:underline"
+          >
+            New company? Create a workspace
           </button>
 
           <p className="mt-8 text-center text-sm text-slate-400">
