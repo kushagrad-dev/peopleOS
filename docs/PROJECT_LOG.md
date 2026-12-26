@@ -469,3 +469,13 @@ In `frontend`, `npm run build` passed and `npm run lint` reported 0 errors and 3
 
 ### Remaining work
 Test invitation creation and registration end to end against a test tenant. Add a production delivery mechanism for invitations when the backend supports it. Attendance, AI HR and billing still need backend contracts and interfaces.
+
+## Employee Status UI - December 2026
+
+Added a separate status control to the employee edit view for ACTIVE, ON_LEAVE and EXITED. It uses PATCH /employees/:id/status and updates the directory and overview after success. The control notes that this changes the employee record, not login access or leave requests.
+
+### Verification
+In `frontend`, `npm run build` passed and `npm run lint` reported 0 errors and 3 existing React hooks warnings. The authenticated UI and live status update were not tested; no employee status was changed.
+
+### Remaining work
+Test status changes and error states against a test tenant. Attendance, AI HR and billing still need backend contracts and interfaces.

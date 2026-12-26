@@ -1,3 +1,4 @@
+import EmployeeStatusEditor from "./EmployeeStatusEditor";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import api from "./lib/api";
@@ -346,6 +347,26 @@ export default function EmployeeDirectory({
             </button>
           </div>
         </form>
+      )}
+      {showForm && editing && (
+        <EmployeeStatusEditor
+          key={editing.id}
+          id={editing.id}
+          name={editing.fullName}
+          status={editing.status}
+          disabled={saving}
+          onUpdated={(status) => {
+            setEmployees((current) =>
+              current.map((employee) =>
+                employee.id === editing.id ? { ...employee, status } : employee,
+              ),
+            );
+            setEditing((current) =>
+              current?.id === editing.id ? { ...current, status } : current,
+            );
+            onChanged();
+          }}
+        />
       )}
       {!error && (
         <DepartmentManager
