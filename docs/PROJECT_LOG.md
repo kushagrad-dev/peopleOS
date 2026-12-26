@@ -459,3 +459,13 @@ In `frontend`, `npm run build` passed. `npm run lint` reported 0 errors and 3 Re
 
 ### Remaining work
 Test the complete creation flow against a test tenant. Attendance, AI HR and billing still need backend contracts and interfaces.
+
+## Invitation Creation - December 2026
+
+Added an HR-only invitation form in the People section using POST /auth/invitations. Role choices follow the backend's inviter permissions. The form displays the returned one-time token and expiry, with guidance to share it securely; the current backend does not send email automatically.
+
+### Verification
+In `frontend`, `npm run build` passed and `npm run lint` reported 0 errors and 3 existing React hooks warnings. The authenticated form and live invitation flow were not tested; no invitation was created.
+
+### Remaining work
+Test invitation creation and registration end to end against a test tenant. Add a production delivery mechanism for invitations when the backend supports it. Attendance, AI HR and billing still need backend contracts and interfaces.

@@ -1,3 +1,4 @@
+import InviteUser from "./InviteUser";
 import CreateWorkspace from "./CreateWorkspace";
 import AcceptInvitation from "./AcceptInvitation";
 import MyLeaveRequests from "./MyLeaveRequests";
@@ -237,6 +238,7 @@ function App() {
               <EmployeeDirectory
                 onChanged={() => setOverviewVersion((version) => version + 1)}
               />
+              <InviteUser role={user.role} />
             </div>
           )}
           <div id="leave" className="mt-8 space-y-4">
