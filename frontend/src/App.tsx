@@ -1,3 +1,4 @@
+import AcceptInvitation from "./AcceptInvitation";
 import MyLeaveRequests from "./MyLeaveRequests";
 import TeamLeaveRequests from "./TeamLeaveRequests";
 import EmployeeDirectory from "./EmployeeDirectory";
@@ -45,6 +46,7 @@ const initialStats: DashboardStats = {
 };
 
 function App() {
+  const [acceptingInvitation, setAcceptingInvitation] = useState(false);
   const [tenantId, setTenantId] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -150,9 +152,35 @@ function App() {
             Welcome, {user.fullName}
           </h1>
           <p className="mt-2 text-slate-500">
-            You have successfully authenticated with PeopleOS.
+            Manage your people and leave in one place.
           </p>
-          <div className="mt-8" aria-live="polite">
+          <nav
+            aria-label="Workspace sections"
+            className="mt-6 flex flex-wrap gap-2"
+          >
+            <a
+              href="#overview"
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Overview
+            </a>
+            {isHR && (
+              <a
+                href="#people"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                People
+              </a>
+            )}
+            <a
+              href="#leave"
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Leave
+            </a>
+          </nav>
+
+          <div id="overview" className="mt-8" aria-live="polite">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold text-slate-900">Overview</h2>
               <button
@@ -171,7 +199,7 @@ function App() {
                 {dashboardError}
               </p>
             ) : (
-              <div className="mt-4 grid grid-cols-2 gap-3">
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {[
                   ...(isHR
                     ? [
@@ -203,11 +231,13 @@ function App() {
             )}
           </div>
           {isHR && (
-            <EmployeeDirectory
-              onChanged={() => setOverviewVersion((version) => version + 1)}
-            />
+            <div id="people">
+              <EmployeeDirectory
+                onChanged={() => setOverviewVersion((version) => version + 1)}
+              />
+            </div>
           )}
-          <div className="mt-8 space-y-4">
+          <div id="leave" className="mt-8 space-y-4">
             <MyLeaveRequests
               onChanged={() => setOverviewVersion((version) => version + 1)}
             />
@@ -242,6 +272,19 @@ function App() {
           </button>
         </section>
       </main>
+    );
+  }
+  if (acceptingInvitation) {
+    return (
+      <AcceptInvitation
+        onBack={() => setAcceptingInvitation(false)}
+        onRegistered={({ tenantId, email }) => {
+          setTenantId(tenantId);
+          setEmail(email);
+          setError("");
+          setAcceptingInvitation(false);
+        }}
+      />
     );
   }
 
@@ -419,6 +462,16 @@ function App() {
               )}
             </button>
           </form>
+          <button
+            type="button"
+            onClick={() => {
+              setError("");
+              setAcceptingInvitation(true);
+            }}
+            className="mx-auto mt-6 block text-sm font-medium text-indigo-600 hover:underline"
+          >
+            Have an invitation? Create your account
+          </button>
 
           <p className="mt-8 text-center text-sm text-slate-400">
             Secure access to your company workspace.

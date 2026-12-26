@@ -437,3 +437,15 @@ In `frontend`, `npm run build` passed; `npm run lint` reported 0 errors and 3 Re
 
 ### Remaining work
 Attendance, AI HR and billing interfaces remain to be implemented and tested. Verify all authenticated flows against a test tenant.
+
+## Invitation Acceptance - December 2026
+
+Added an invitation acceptance form from sign-in. It collects a token and password, checks confirmation and calls the existing registration endpoint. On success it returns the tenant ID and email to the sign-in form; no automatic login is assumed.
+
+Added workspace section links for Overview, People (HR roles) and Leave, with anchors on their corresponding sections.
+
+### Verification
+In `frontend`, `npm run build` passed and `npm run lint` reported 0 errors and 3 existing React hooks warnings. In the browser, the invitation form opened, required-field and password-mismatch validation worked, and Back to sign in returned to login. Live registration with a valid invitation was not tested.
+
+### Remaining work
+Test authenticated flows and registration against a test tenant. Attendance, AI HR and billing have no implemented backend modules yet; their interfaces remain to be implemented and tested once contracts are available.
