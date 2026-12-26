@@ -417,3 +417,13 @@ In `frontend`, `npm run build` passed. `npm run lint` reported 0 errors and 1 Re
 
 ### Remaining work
 Department, leave, attendance, AI HR and billing interfaces remain to be implemented and tested. The employee API does not currently support clearing an existing department or joining date through the update form.
+
+## Department Management - December 2026
+
+Added department listing, creation and renaming to the role-gated employee area using the existing department API. Saving refreshes the employee directory and dashboard counts. The API has no department delete endpoint, so no delete action is shown.
+
+### Verification
+`npm run build` passed in `frontend`; `npm run lint` reported 0 errors and the same 1 directory-load warning. Authenticated UI and live department create/rename flows have not yet been tested.
+
+### Remaining work
+Leave, attendance, AI HR and billing interfaces remain to be implemented and tested.

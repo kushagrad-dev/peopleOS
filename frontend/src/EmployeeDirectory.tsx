@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import api from "./lib/api";
+import DepartmentManager from "./DepartmentManager";
 
 type Employee = {
   id: string;
@@ -345,6 +346,17 @@ export default function EmployeeDirectory({
             </button>
           </div>
         </form>
+      )}
+      {!error && (
+        <DepartmentManager
+          departments={departments}
+          loading={loading}
+          onChanged={async () => {
+            setLoading(true);
+            await load();
+            onChanged();
+          }}
+        />
       )}
     </section>
   );
