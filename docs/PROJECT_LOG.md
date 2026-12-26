@@ -479,3 +479,13 @@ In `frontend`, `npm run build` passed and `npm run lint` reported 0 errors and 3
 
 ### Remaining work
 Test status changes and error states against a test tenant. Attendance, AI HR and billing still need backend contracts and interfaces.
+
+## Backend Integration Verification - December 2026
+
+The frontend uses the configured API base URL, defaulting to localhost:3000/api. The existing backend health and database endpoints responded successfully.
+
+Verified workspace creation, owner and invited employee sign-in, department and employee creation/edit/status, invitation registration, and leave submission and approval against a separate local test database and backend. No real emails were sent.
+
+Added a refresh action to My leave requests. After an owner approved a pending request, refreshing the employee list updated its status and overview count. Frontend production build passed.
+
+Remaining: invitation delivery needs a production mechanism. Attendance, AI HR and billing still need backend contracts and interfaces. Browser reload currently clears the in-memory session.

@@ -112,6 +112,17 @@ export default function MyLeaveRequests({
           </p>
         </div>
         <button
+            type="button"
+            disabled={loading || !!busy}
+            onClick={() => {
+                setLoading(true);
+                void load().then(onChanged);
+            }}
+            className="text-sm font-medium text-indigo-600 disabled:opacity-50"
+        >
+            Refresh
+        </button>
+        <button
           type="button"
           disabled={!!busy}
           onClick={() => {
