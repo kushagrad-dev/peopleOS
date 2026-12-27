@@ -28,9 +28,11 @@ Phase 1 development acceptance: complete on 27 December 2026; production hardeni
 Phase 2 development acceptance: complete on 27 December 2026. Archived employees remain EXITED on restoration; login suspension is separate. Audit view shows latest 100 entries; pagination, retention policy and cross-browser verification are future improvements.
 
 ## Phase 3 — Leave workflows
-- [ ] Leave types and balances
-- [ ] Employee request and manager decision
-- [ ] Notification events and workflow tests
+- [x] Leave types and balances (configurable annual allowances, pending reservations and cross-year calendar-day accounting)
+- [x] Employee request and manager decision (direct-report scope, HR oversight, no self-review)
+- [x] Notification events and workflow tests (transactional in-app notifications, PostgreSQL and Chromium)
+
+Phase 3 development acceptance: complete on 27 December 2026. Email delivery, accrual, carryover, regional holiday/work schedules and per-employee exceptions remain follow-ups.
 
 ## Phase 4 — Virtual HR assistant
 - [x] Company policy knowledge ingestion (employee-visible text, HR publish/edit/archive UI)
@@ -39,7 +41,7 @@ Phase 2 development acceptance: complete on 27 December 2026. Archived employees
 - [x] Confirm-before-write workflow (expiring single-use own leave drafts)
 - [x] Real PostgreSQL integration and Chromium assistant regression
 
-Phase 4 development acceptance: complete on 27 December 2026 for policy retrieval, explicit read tools and leave confirmation. Optional external generation is implemented with mocked tests only; live model evaluation, richer ingestion, semantic search and production operational controls remain follow-ups. Phase 3 remains incomplete.
+Phase 4 development acceptance: complete on 27 December 2026 for policy retrieval, explicit read tools and leave confirmation. Optional external generation is implemented with mocked tests only; live model evaluation, richer ingestion, semantic search and production operational controls remain follow-ups.
 
 ## Phase 5 — Payroll preview
 - [ ] Salary structures and calculations
