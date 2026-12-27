@@ -1,84 +1,61 @@
-# PeopleOS — AI-First Virtual HR for Startups
+# PeopleOS — Virtual HR for Startups
 
-PeopleOS is a subscription-based, multi-tenant HR SaaS platform designed for Indian startups and small businesses. It aims to automate routine HR workflows so founders and HR generalists can manage people operations efficiently.
+PeopleOS is a multi-tenant HR SaaS development MVP for lean HR teams. It uses NestJS, TypeScript, Prisma/PostgreSQL and React/Tailwind.
 
-## Product Vision
+## Implemented workflows
 
-PeopleOS aims to simplify HR operations through:
-- Employee lifecycle management
-- Centralized employee records
-- Multi-tenant company management
-- AI-assisted HR policy and employee support
-- Automated routine HR workflows
+- Workspace creation, invitation onboarding, role-based access, session restoration and logout.
+- Employee directory, department management, reversible archive/restore and audit history.
+- Leave requests, direct-report review, balances and in-app notifications.
+- Policy-grounded HR assistant with permission-checked reads and explicit leave confirmation.
+- Payroll preview, revision-bound human approval and employee-only printable payslips.
+- Subscription seat entitlements with synthetic signed events and a role-scoped plan UI.
 
-**Product principle:** AI may answer HR policy questions and prepare routine actions. Sensitive actions—including payroll release, salary changes, hiring and firing decisions, and disputed approvals—require authorization and human approval.
+Payroll is preview-only. No automated disbursement, real subscription payments or live provider integration. The optional AI generation adapter is not live-validated. See [roadmap](docs/ROADMAP.md), [project log](docs/PROJECT_LOG.md) and [deployment guide](docs/DEPLOYMENT.md) for acceptance and limits.
 
-## Tech Stack
+## Local development
 
-| Layer | Technology |
-|---|---|
-| Backend API | NestJS + TypeScript |
-| Database | PostgreSQL |
-| ORM | Prisma |
-| Frontend (planned) | React + TypeScript + Tailwind CSS |
-| Background Jobs (planned) | Redis + BullMQ |
-| Containerization (planned) | Docker Compose |
-| CI/CD (planned) | GitHub Actions |
-
-## Current Development Status
-
-**Phase 1 — Backend Foundation and Core APIs**
-
-Implemented:
-- NestJS backend scaffold
-- PostgreSQL database integration
-- Prisma ORM integration
-- Database health check
-- Multi-tenant company creation
-- Employee creation API
-- Employee listing API
-- Duplicate employee validation
-- Database constraint error handling
-
-Runtime-tested:
-- API health endpoint
-- Database connectivity endpoint
-- Tenant creation
-- Employee creation
-- Duplicate employee handling
-- Employee listing
-
-In progress:
-- Employee update API
-- Further employee lifecycle functionality
-
-Planned:
-- Employee deletion and lifecycle operations
-- Authentication and authorization
-- Frontend development
-- AI-powered HR assistant
-- Background jobs
-- Docker Compose
-- CI/CD pipeline
-
-## API Endpoints
-
-Base URL: `http://localhost:3000/api`
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/health` | Check API health |
-| GET | `/health/database` | Check database connectivity |
-| POST | `/tenants` | Create a company/tenant |
-| POST | `/employees` | Create an employee |
-| GET | `/employees?tenantId={tenantId}` | List employees for a company |
-
-### Example: Create an Employee
+Use Node.js 24 and an isolated PostgreSQL database. Configure untracked environment variables from .env.example. Apply migrations with an administrator connection, provision the restricted runtime role using ops/create-runtime-role.sql, and use its connection string for the API. Do not use production or real employee data for tests.
 
 ```bash
-curl -X POST http://localhost:3000/api/employees \
-  -H "Content-Type: application/json" \
-  -d '{
-    "tenantId": "YOUR_TENANT_ID",
-    "employeeCode": "EMP001",
-    "fullName": "Rah
+npm ci
+npx prisma generate
+npm run start:dev
+```
+
+In a second terminal:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+The API default is http://localhost:3000/api and the frontend default is http://localhost:5173. Create a workspace through the UI, then invite test users. Never put JWTs, passwords or invitation tokens in source control.
+
+## Verification
+
+```bash
+npx prisma validate
+npm test -- --runInBand
+npm run build
+npm run test:integration
+cd frontend && npm ci && npm run build
+```
+
+Integration tests require PEOPLEOS_TEST_DATABASE_URL pointing at a migrated local test-only database with the restricted runtime role. GitHub Actions also runs headless Chromium and container smoke checks.
+
+## Key API areas
+
+| Area | Endpoints |
+| --- | --- |
+| Health | GET /api/health, GET /api/health/database |
+| Workspace | POST /api/tenants |
+| Session | POST /api/auth/login, /register, /refresh, /logout; GET /api/auth/profile |
+| Employee core | /api/employees, /api/departments, /api/audit |
+| Leave | /api/leaves |
+| Assistant | /api/assistant |
+| Payroll | /api/payroll |
+| Subscription | GET /api/billing; sandbox-only plan changes and signed events |
+
+Protected endpoints derive tenant identity from verified authentication, not a client-supplied tenant filter.

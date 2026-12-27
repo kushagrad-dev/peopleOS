@@ -47,3 +47,34 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright@1.56.1
       - run: npx playwright install --with-deps chromium
       - run: node --test test/phase1.browser.cjs
+  docker-smoke:
+    runs-on: ubuntu-24.04
+    env:
+      PEOPLEOS_DB_ADMIN_PASSWORD: local_ci_admin_only
+      PEOPLEOS_MIGRATION_DATABASE_URL: postgresql://peopleos_admin:local_ci_admin_only@db:5432/peopleos?schema=public
+      PEOPLEOS_RUNTIME_DATABASE_URL: postgresql://peopleos_runtime:local_ci_runtime_only@db:5432/peopleos?schema=public
+      JWT_SECRET: local_ci_only_not_a_real_secret_0123456789
+      FRONTEND_ORIGINS: https://peopleos.example.test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker compose --profile ops build migrate api web
+      - run: docker compose up -d --wait db
+      - run: docker compose --profile ops run --rm migrate
+      - name: Provision restricted runtime role
+        run: |
+          docker compose exec -T db psql -U peopleos_admin -d peopleos -v ON_ERROR_STOP=1 < ops/create-runtime-role.sql
+          docker compose exec -T db psql -U peopleos_admin -d peopleos -v ON_ERROR_STOP=1 -c "ALTER ROLE peopleos_runtime PASSWORD 'local_ci_runtime_only'"
+      - run: docker compose up -d --wait api web
+      - name: Verify production containers
+        run: |
+          curl --fail --retry 8 --retry-connrefused http://127.0.0.1:8080/ > /dev/null
+          curl --fail http://127.0.0.1:8080/api/health
+          curl --fail -D /tmp/peopleos-headers http://127.0.0.1:8080/api/health/database
+          grep -i '^x-request-id:' /tmp/peopleos-headers
+          grep -i '^cache-control: no-store' /tmp/peopleos-headers
+      - if: failure()
+        run: docker compose logs --no-color api web
+      - if: always()
+        run: docker compose --profile ops down -v

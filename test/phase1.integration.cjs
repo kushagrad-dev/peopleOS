@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
-const { randomUUID, randomBytes } = require('node:crypto');
+const { randomUUID, randomBytes, createHmac } = require('node:crypto');
 const net = require('node:net');
 const { PrismaClient } = require('@prisma/client');
 
@@ -19,9 +19,11 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
   await new Promise((resolve) => socket.close(resolve));
   const origin = 'http://localhost:5173';
   const db = new PrismaClient({ datasources: { db: { url: database } } });
+  const billingSecret = randomBytes(32).toString('hex');
   const server = spawn(process.execPath, ['dist/main.js'], {
     env: { ...process.env, NODE_ENV: 'test', PORT: String(port), DATABASE_URL: database,
-      JWT_SECRET: randomBytes(32).toString('hex'), FRONTEND_ORIGINS: origin },
+      JWT_SECRET: randomBytes(32).toString('hex'), FRONTEND_ORIGINS: origin,
+      BILLING_SANDBOX_ENABLED: 'true', BILLING_SANDBOX_SECRET: billingSecret },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
   const base = 'http://127.0.0.1:' + port + '/api';
@@ -317,6 +319,57 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     }));
     const payrollAudit = (await request('/audit', { token: a.token })).data.events;
     assert.equal(payrollAudit.filter(e => e.entityId === first.run.id && e.action === 'STATUS_CHANGED').length, 1);
+
+    // Entitlements, signed event replay and tenant separation.
+    const bill = await request('/billing', { token: a.token });
+    assert.equal(bill.data.entitlement, 'STARTER');
+    assert.equal(bill.data.seatLimit, 50);
+    assert.equal(bill.headers.get('cache-control'), 'no-store');
+    assert.ok(bill.headers.get('x-request-id'));
+    await request('/billing', { token: employeeToken, expected: 403 });
+    await request('/billing/sandbox/plan', { token: manager.token, method: 'PATCH', body: { plan: 'GROWTH' }, expected: 403 });
+    const event = { tenantId: b.tenant, eventId: randomUUID(), version: 2, plan: 'GROWTH', status: 'ACTIVE' };
+    async function billingEvent(value, valid = true, expected = 200) {
+      const body = JSON.stringify(value);
+      const timestamp = String(Math.floor(Date.now() / 1000));
+      const signature = createHmac('sha256', billingSecret).update(timestamp + '.').update(body).digest('hex');
+      const response = await fetch(base + '/billing/sandbox/events', { method: 'POST', body,
+        headers: { 'Content-Type': 'application/json', 'x-billing-timestamp': timestamp,
+          'x-billing-signature': valid ? signature : '0'.repeat(64) } });
+      const data = await response.json();
+      assert.equal(response.status, expected, JSON.stringify(data));
+      return data;
+    }
+    await billingEvent(event, false, 401);
+    assert.equal((await billingEvent(event)).applied, true);
+    assert.equal((await billingEvent(event)).duplicate, true);
+    await billingEvent({ ...event, plan: 'SCALE' }, true, 409);
+    assert.equal((await billingEvent({ ...event, eventId: randomUUID(), version: 1, plan: 'SCALE' })).applied, false);
+    assert.equal((await request('/billing', { token: b.token })).data.entitlement, 'GROWTH');
+    assert.equal((await request('/billing', { token: a.token })).data.entitlement, 'STARTER');
+    assert.equal(await db.subscription.count(), 0);
+    assert.equal(await db.billingEvent.count(), 0);
+    await billingEvent({ ...event, eventId: randomUUID(), version: 3, status: 'CANCELLED' });
+    assert.equal((await request('/billing', { token: b.token })).data.entitlement, 'STARTER');
+    // Fill the isolated workspace to one short of capacity, then race two creations.
+    const current = (await request('/billing', { token: b.token })).data.seatsUsed;
+    assert.ok(current < 49);
+    await db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT set_config('peopleos.tenant_id', ${b.tenant}, true)`;
+      await tx.employee.createMany({ data: Array.from({ length: 49 - current }, (_, n) => ({
+        tenantId: b.tenant, employeeCode: 'CAP-' + n, fullName: 'Synthetic Seat ' + n, workEmail: 'cap-' + n + '@example.test'
+      })) });
+    });
+    const createSeat = n => fetch(base + '/employees', { method: 'POST', headers: { Authorization: 'Bearer ' + b.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ employeeCode: 'RACE-' + n, fullName: 'Synthetic Race ' + n, workEmail: 'race-' + n + '@example.test' }) });
+    const results = await Promise.all([createSeat(1), createSeat(2)]);
+    assert.deepEqual(results.map(r => r.status).sort(), [201, 409]);
+    assert.equal((await request('/billing', { token: b.token })).data.seatsUsed, 50);
+    await request('/billing/sandbox/plan', { method: 'PATCH', token: b.token, body: { plan: 'GROWTH' } });
+    assert.equal((await createSeat(3)).status, 201);
+    await request('/billing/sandbox/plan', { method: 'PATCH', token: b.token, body: { plan: 'STARTER' } });
+    assert.equal((await createSeat(4)).status, 409);
+    assert.equal((await request('/billing', { token: b.token })).data.seatsUsed, 51);
 
     await request('/auth/refresh', { method: 'POST', cookie: a.cookie, from: 'https://untrusted.example', expected: 403 });
     const refreshed = await request('/auth/refresh', { method: 'POST', cookie: a.cookie });

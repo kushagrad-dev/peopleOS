@@ -1,6 +1,7 @@
 
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { BillingModule } from './modules/billing/billing.module';
 import { PayrollModule } from './modules/payroll/payroll.module';
 import { AssistantModule } from './modules/assistant/assistant.module';
 import { AuditModule } from './modules/audit/audit.module';
@@ -27,6 +28,7 @@ import { AuthModule } from './modules/auth/auth.module';
     AuditModule,
     AssistantModule,
     PayrollModule,
+    BillingModule,
   ],
 })
 export class AppModule {}

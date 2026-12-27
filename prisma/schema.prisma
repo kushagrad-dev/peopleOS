@@ -63,6 +63,8 @@ model Tenant {
   salaryStructures SalaryStructure[]
   payrollRuns PayrollRun[]
   payrollItems PayrollItem[]
+  subscription Subscription?
+  billingEvents BillingEvent[]
 }
 
 model User {
@@ -316,4 +318,38 @@ model PayrollItem {
   employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: NoAction)
   @@unique([tenantId, runId, employeeId])
   @@index([tenantId, employeeId])
+}
+
+enum SubscriptionPlan {
+  STARTER
+  GROWTH
+  SCALE
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+}
+
+model Subscription {
+  tenantId String @id @db.Uuid
+  plan SubscriptionPlan @default(STARTER)
+  status SubscriptionStatus @default(ACTIVE)
+  version Int @default(0)
+  updatedAt DateTime @updatedAt
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+model BillingEvent {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @db.Uuid
+  eventId String @db.Uuid
+  version Int
+  digest String
+  applied Boolean
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  @@unique([tenantId, eventId])
+  @@index([tenantId, createdAt])
 }
