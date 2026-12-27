@@ -44,10 +44,13 @@ Phase 3 development acceptance: complete on 27 December 2026. Email delivery, ac
 Phase 4 development acceptance: complete on 27 December 2026 for policy retrieval, explicit read tools and leave confirmation. Optional external generation is implemented with mocked tests only; live model evaluation, richer ingestion, semantic search and production operational controls remain follow-ups.
 
 ## Phase 5 — Payroll preview
-- [ ] Salary structures and calculations
-- [ ] Payroll run preview and review
-- [ ] Idempotency and transactional tests
-- [ ] Payslip generation; no automated disbursement initially
+- [x] Salary structures and calculations (effective monthly structures, integer minor units and currency-separated totals)
+- [x] Payroll run preview and review (revision-bound human approval and immutable snapshots)
+- [x] Idempotency and transactional tests (restricted PostgreSQL role, concurrency and tenant isolation)
+- [x] Payslip generation (employee-only printable HTML downloads); no automated disbursement
+- [x] Payroll administration and real Chromium regression
+
+Phase 5 development acceptance: complete on 27 December 2026 for payroll preview only. Manual salary deductions, no statutory tax or contribution engine, proration, retrospective roster, corrections after approval, multiparty approval or payments. Real payroll use requires further compliance, security and operational review.
 
 ## Phase 6 — Subscription + product UI
 - [ ] Plan/entitlement model
