@@ -19,6 +19,16 @@ let sessionVersion = 0;
 let refreshPromise: Promise<Session> | null = null;
 let loggingOut = false;
 const listeners = new Set<(user: User | null) => void>();
+const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('peopleos-session');
+
+// Serialize cookie rotation across tabs in browsers supporting Web Locks.
+function withSessionLock<T>(action: () => Promise<T>): Promise<T> {
+  return navigator.locks ? navigator.locks.request('peopleos-session', action) : action();
+}
+
+channel?.addEventListener('message', (event) => {
+  if (event.data === 'changed') setSession(null);
+});
 
 function setSession(session: Session | null) {
   const nextIdentity = session ? session.user.tenantId + ':' + session.user.id : null;
@@ -34,13 +44,17 @@ export function subscribeSession(listener: (user: User | null) => void) {
 }
 
 export async function signIn(credentials: { tenantId: string; email: string; password: string }) {
-  const { data } = await authApi.post<Session>('/auth/login', credentials);
-  setSession(data);
+  await withSessionLock(async () => {
+    const { data } = await authApi.post<Session>('/auth/login', credentials);
+    setSession(data);
+    channel?.postMessage('changed');
+  });
 }
 
 export function refreshSession() {
   if (!refreshPromise) {
-    refreshPromise = authApi.post<Session>('/auth/refresh').then(({ data }) => {
+    refreshPromise = withSessionLock(async () => {
+      const { data } = await authApi.post<Session>('/auth/refresh');
       setSession(data);
       return data;
     }).catch((error: unknown) => {
@@ -55,8 +69,11 @@ export async function signOut() {
   loggingOut = true;
   try {
     await refreshPromise?.catch(() => undefined);
-    await authApi.post('/auth/logout');
-    setSession(null);
+    await withSessionLock(async () => {
+      await authApi.post('/auth/logout');
+      setSession(null);
+      channel?.postMessage('changed');
+    });
   } finally {
     loggingOut = false;
   }

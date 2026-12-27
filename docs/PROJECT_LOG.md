@@ -510,3 +510,7 @@ cd frontend && npm ci && npm run build
 ```
 
 Migration is additive. Do not run the integration suite against real HR records. In production, configure HTTPS FRONTEND_ORIGINS, a unique high-entropy JWT_SECRET, same-site frontend/API deployment and proxy-aware distributed throttling. A new login is required after upgrading from legacy tokens. RLS is deliberately not activated on the shared schema until every workflow has a tested tenant-scoped database transaction and non-owner runtime role.
+
+
+## Phase 1 browser regression — 27 December 2026
+Added automated Chromium testing for live sign-in, reload, simultaneous tab restoration, HttpOnly cookie behavior, isolated browser contexts and cross-tab sign-out. Web Locks serialize refresh cookie changes in supporting browsers, and BroadcastChannel clears other tabs after explicit login/logout. Auth tokens remain in memory. The test uses synthetic records and disposable PostgreSQL. CI execution pending for this commit; browsers without Web Locks/BroadcastChannel still need compatibility testing.
