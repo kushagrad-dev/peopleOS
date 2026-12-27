@@ -16,10 +16,13 @@ describe('AuthService', () => {
 
   const txMock = {
     auditEvent: { create: jest.fn() },
+    $queryRaw: jest.fn(),
+    subscription: { findUnique: jest.fn() },
     invitation: { updateMany: jest.fn() },
     user: { create: jest.fn() },
     employee: {
       findFirst: jest.fn(),
+      count: jest.fn(),
       updateMany: jest.fn(),
       create: jest.fn(),
     },
@@ -44,6 +47,8 @@ describe('AuthService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    txMock.employee.count.mockResolvedValue(0);
+    txMock.subscription.findUnique.mockResolvedValue(null);
 
     txMock.employee.findFirst.mockResolvedValue(null);
     txMock.employee.updateMany.mockResolvedValue({ count: 1 });

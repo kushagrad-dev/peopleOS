@@ -15,6 +15,7 @@ import {
 
 import { EmployeeStatus, Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.services';
+import { lockSeats, requireSeat } from '../billing/entitlements';
 import { recordAudit } from '../audit/audit-event';
 
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -140,6 +141,9 @@ export class EmployeesController {
     @Body() body: UpdateEmployeeStatusDto,
   ) {
     return this.prisma.inTenant(user.tenantId, async (tx) => {
+      await lockSeats(tx, user.tenantId);
+      const current = await tx.employee.findFirst({ where: { id, tenantId: user.tenantId, archivedAt: null }, select: { status: true } });
+      if (current?.status === EmployeeStatus.EXITED && body.status !== EmployeeStatus.EXITED) await requireSeat(tx, user.tenantId);
       const result = await tx.employee.updateMany({
         where: {
           id,
@@ -203,6 +207,8 @@ export class EmployeesController {
         }
       }
 
+      await lockSeats(tx, user.tenantId);
+      await requireSeat(tx, user.tenantId);
       try {
         const employee = await tx.employee.create({
           data: {
@@ -252,6 +258,7 @@ export class EmployeesController {
 
   private setArchived(id: string, user: AuthenticatedUser, archive: boolean) {
     return this.prisma.inTenant(user.tenantId, async (tx) => {
+      await lockSeats(tx, user.tenantId);
       const where = { id, tenantId: user.tenantId };
       const result = await tx.employee.updateMany({
         where: { ...where, archivedAt: archive ? null : { not: null },

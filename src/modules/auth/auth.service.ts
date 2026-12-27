@@ -18,6 +18,7 @@ import * as bcrypt from 'bcrypt';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma/prisma.services';
 import { createHash, randomBytes, randomUUID } from 'crypto';
+import { lockSeats, requireSeat } from '../billing/entitlements';
 import { recordAudit } from '../audit/audit-event';
 import { SESSION_TTL_MS } from './session.config';
 
@@ -178,6 +179,7 @@ export class AuthService {
 
     try {
       const user = await this.prisma.inTenant(invitation.tenantId, async (tx) => {
+        await lockSeats(tx, invitation.tenantId);
         // 1. Atomically claim the invitation.
         const claimedInvitation = await tx.invitation.updateMany({
           where: {
@@ -264,6 +266,7 @@ export class AuthService {
           }
           await recordAudit(tx, actor, 'UPDATED', 'EMPLOYEE', existingEmployee.id, ['userId']);
         } else {
+          await requireSeat(tx, invitation.tenantId);
           // 5. Create a profile if one does not exist.
           const employeeCode = `EMP-${randomBytes(4)
             .toString('hex')
