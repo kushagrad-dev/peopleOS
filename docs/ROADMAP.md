@@ -19,9 +19,13 @@
 Phase 1 development acceptance: complete on 27 December 2026; production hardening and cross-browser compatibility remain follow-ups.
 
 ## Phase 2 — Employee Core
-- [ ] Employee CRUD with tenant scoping (create/read/update/status implemented; archival/delete pending)
+- [x] Employee CRUD with tenant scoping (create/read/update/status; reversible archive and restore instead of hard deletion)
 - [x] Departments/designations (job title field)
-- [ ] Audit trail for changes (employee/department API implemented; CI and UI pending)
+- [x] Audit trail for employee, department and invitation-driven profile changes
+- [x] Owner/admin audit history and archive/restore UI
+- [x] Real PostgreSQL integration and Chromium browser regression
+
+Phase 2 development acceptance: complete on 27 December 2026. Archived employees remain EXITED on restoration; login suspension is separate. Audit view shows latest 100 entries; pagination, retention policy and cross-browser verification are future improvements.
 
 ## Phase 3 — Leave workflows
 - [ ] Leave types and balances
