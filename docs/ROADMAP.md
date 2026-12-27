@@ -53,7 +53,18 @@ Phase 4 development acceptance: complete on 27 December 2026 for policy retrieva
 Phase 5 development acceptance: complete on 27 December 2026 for payroll preview only. Manual salary deductions, no statutory tax or contribution engine, proration, retrospective roster, corrections after approval, multiparty approval or payments. Real payroll use requires further compliance, security and operational review.
 
 ## Phase 6 — Subscription + product UI
-- [ ] Plan/entitlement model
-- [x] React dashboard and employee portal (core workflows; polish and regression testing pending)
-- [ ] Billing provider integration
-- [ ] Docker, CI, deploy, observability
+- [x] Plan/entitlement model (tenant-scoped seat limits, transactional capacity checks)
+- [x] React dashboard and employee portal (role-scoped subscription UI and responsive polish)
+- [x] Synthetic billing adapter (signed, replay-safe, versioned events; no real charges)
+- [x] Docker and CI configuration, health probes, request metadata and staging deployment runbook
+- [ ] Real billing provider, finalized price/plan policy, invoicing, refunds and cancellation lifecycle
+- [ ] Actual HTTPS deployment, production monitoring/alerts, backup and restore rehearsal
+
+Phase 6 development acceptance: the local/staging MVP is scoped to the sandbox billing adapter and container verification. Production rejects sandbox changes and uses Starter only. No provider account or real payment flow, external hosting, or live operational acceptance.
+
+## Post-MVP / go-live backlog
+- Attendance and work schedules, onboarding tasks and document management from the product vision.
+- Invitation/notification email delivery; leave accrual, holiday schedules and carryover.
+- Live AI model evaluation with privacy reviews and richer policy ingestion.
+- Payroll compliance, real payroll review and corrections, separate payments integration.
+- Production security/privacy review, distributed rate limiting, dependency audits, cross-browser/mobile/accessibility testing, data retention and backup drills.
