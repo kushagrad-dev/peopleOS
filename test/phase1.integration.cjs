@@ -308,6 +308,13 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
       assert.equal((await tx.payrollRun.updateMany({ where: { id: first.run.id }, data: { revision: 3 } })).count, 0);
       assert.equal((await tx.payrollItem.deleteMany({ where: { runId: first.run.id } })).count, 0);
     });
+    // Even a restricted-role SQL transaction cannot append items to approved payroll.
+    await assert.rejects(db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT set_config('peopleos.tenant_id', ${a.tenant}, true)`;
+      await tx.payrollItem.create({ data: { tenantId: a.tenant, runId: first.run.id, employeeId: emp.employee.id,
+        employeeName: 'Invalid insertion', employeeCode: 'BLOCKED', currency: 'INR',
+        baseMinor: 100, allowanceMinor: 0, deductionMinor: 0, grossMinor: 100, netMinor: 100 } });
+    }));
     const payrollAudit = (await request('/audit', { token: a.token })).data.events;
     assert.equal(payrollAudit.filter(e => e.entityId === first.run.id && e.action === 'STATUS_CHANGED').length, 1);
 

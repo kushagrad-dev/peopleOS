@@ -229,7 +229,7 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     const download = await downloaded;
     assert.equal(download.suggestedFilename(), 'payslip-2030-06.html');
     const printSlip = await require('node:fs/promises').readFile(await download.path(), 'utf8');
-    assert.ok(printSlip.includes('Browser Invited') && printSlip.includes('INR 1,050.00'));
+    assert.ok(printSlip.includes('Browser Invited') && printSlip.replace(/\s/g, ' ').includes('INR 1,050.00'));
     assert.ok(!printSlip.includes('Browser Manager'));
     await managerPayroll.getByRole('button', { name: 'Refresh payslips' }).click();
     await managerPayroll.getByText('Net pay: INR 1,500.00', { exact: true }).waitFor();
