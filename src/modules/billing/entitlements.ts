@@ -12,10 +12,12 @@ export async function lockSeats(tx: Prisma.TransactionClient, tenantId: string) 
 }
 
 export async function usage(tx: Prisma.TransactionClient, tenantId: string) {
-  const [subscription, seatsUsed] = await Promise.all([
+  const [storedSubscription, seatsUsed] = await Promise.all([
     tx.subscription.findUnique({ where: { tenantId } }),
     tx.employee.count({ where: { tenantId, archivedAt: null, status: { not: EmployeeStatus.EXITED } } }),
   ]);
+  // Synthetic entitlements must never activate a live paid plan.
+  const subscription = process.env.NODE_ENV === 'production' ? null : storedSubscription;
   const plan = subscription?.plan ?? SubscriptionPlan.STARTER;
   const status = subscription?.status ?? SubscriptionStatus.ACTIVE;
   const entitlement = effectivePlan(plan, status);

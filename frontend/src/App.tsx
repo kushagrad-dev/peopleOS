@@ -7,6 +7,7 @@ import EmployeeDirectory from "./EmployeeDirectory";
 import AuditLog from "./AuditLog";
 import HrAssistant from "./HrAssistant";
 import Payroll from "./Payroll";
+import Billing from "./Billing";
 import { LeaveBalances, LeaveSettings, LeaveNotifications } from "./LeaveWorkflow";
 import { useEffect, useState } from "react";
 import axios from "axios";
@@ -160,8 +161,8 @@ function App() {
 
   if (user) {
     return (
-      <main key={user.tenantId + ":" + user.id} className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <section className="w-full max-w-5xl rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+      <main key={user.tenantId + ":" + user.id} className="min-h-screen bg-slate-50 px-3 py-5 sm:px-6">
+        <section className="mx-auto w-full max-w-6xl rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-8">
           <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600 text-white">
             <Building2 size={25} />
           </div>
@@ -199,6 +200,7 @@ function App() {
               Leave
             </a>
             <a href="#notifications" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Notifications</a>
+            {canAudit && <a href="#billing" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Subscription</a>}
             {canAudit && <a href="#audit" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Audit history</a>}
             <a href="#payroll" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">{canAudit ? "Payroll" : "Payslips"}</a>
             <a href="#assistant" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">HR assistant</a>
@@ -279,6 +281,7 @@ function App() {
 
           <Payroll canManage={canAudit} version={overviewVersion} onChanged={() => setOverviewVersion(v => v + 1)} />
           <HrAssistant role={user.role} onSubmitted={() => { setAssistantLeaveVersion(v => v + 1); setOverviewVersion(v => v + 1); }} />
+          {canAudit && <Billing canChange={user.role === "OWNER"} version={overviewVersion} onChanged={() => setOverviewVersion(v => v + 1)} />}
           {canAudit && <AuditLog version={overviewVersion} />}
           <div className="mt-8 space-y-4 rounded-xl bg-slate-50 p-5">
             <div className="flex items-center gap-3 text-slate-700">

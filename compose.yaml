@@ -1,0 +1,52 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: peopleos_admin
+      POSTGRES_PASSWORD: ${PEOPLEOS_DB_ADMIN_PASSWORD:?required}
+      POSTGRES_DB: peopleos
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U peopleos_admin -d peopleos"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  migrate:
+    profiles: ["ops"]
+    build:
+      context: .
+      target: migrate
+    environment:
+      DATABASE_URL: ${PEOPLEOS_MIGRATION_DATABASE_URL:?required}
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    build:
+      context: .
+      target: runtime
+    environment:
+      DATABASE_URL: ${PEOPLEOS_RUNTIME_DATABASE_URL:?required}
+      JWT_SECRET: ${JWT_SECRET:?required}
+      FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:?required}
+      NODE_ENV: production
+      PORT: 3000
+      BILLING_SANDBOX_ENABLED: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health/database').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${PEOPLEOS_WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  database:

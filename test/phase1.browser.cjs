@@ -13,7 +13,8 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
   const api = 'http://localhost:3000/api';
   const backend = spawn(process.execPath, ['dist/main.js'], {
     env: { ...process.env, NODE_ENV: 'test', PORT: '3000', DATABASE_URL: database,
-      JWT_SECRET: randomBytes(32).toString('hex'), FRONTEND_ORIGINS: origin },
+      JWT_SECRET: randomBytes(32).toString('hex'), FRONTEND_ORIGINS: origin,
+      BILLING_SANDBOX_ENABLED: 'true', BILLING_SANDBOX_SECRET: randomBytes(32).toString('hex') },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
   const frontend = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', 'localhost', '--port', '5173', '--strictPort'], {
@@ -234,6 +235,15 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     await managerPayroll.getByRole('button', { name: 'Refresh payslips' }).click();
     await managerPayroll.getByText('Net pay: INR 1,500.00', { exact: true }).waitFor();
     assert.equal(await managerPayroll.getByText('Net pay: INR 1,050.00', { exact: true }).count(), 0);
+    // Owner-only plan selection, actual API entitlement and restricted portal.
+    const billing = page.locator('#billing');
+    await billing.getByRole('heading', { name: 'Starter plan active' }).waitFor();
+    assert.equal(await guest.locator('#billing').count(), 0);
+    assert.equal(await managerPage.locator('#billing').count(), 0);
+    await billing.getByRole('button', { name: 'Select Growth' }).click();
+    await billing.getByRole('heading', { name: 'Growth plan active' }).waitFor();
+    await page.reload();
+    await billing.getByRole('heading', { name: 'Growth plan active' }).waitFor();
     await managerContext.close();
     await isolated.close();
     await page.getByRole('button', { name: 'Sign out' }).click();
