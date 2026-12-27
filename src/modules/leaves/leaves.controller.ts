@@ -187,7 +187,7 @@ export class LeavesController {
       const leaves = await tx.leaveRequest.findMany({
         where: {
           tenantId: user.tenantId,
-          ...(user.role === Role.MANAGER ? { employee: { managerUserId: user.userId } } : {}),
+          ...(user.role === Role.MANAGER ? { employee: { managerUserId: user.userId, manager: { employee: { is: { archivedAt: null, status: { not: EmployeeStatus.EXITED } } } } } } : {}),
         },
         include: {
           employee: {
@@ -232,7 +232,7 @@ export class LeavesController {
         where: {
           id,
           tenantId: user.tenantId,
-          ...(user.role === Role.MANAGER ? { employee: { managerUserId: user.userId } } : {}),
+          ...(user.role === Role.MANAGER ? { employee: { managerUserId: user.userId, manager: { employee: { is: { archivedAt: null, status: { not: EmployeeStatus.EXITED } } } } } } : {}),
         },
         select: {
           id: true,

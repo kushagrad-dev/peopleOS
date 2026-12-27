@@ -44,7 +44,7 @@ export function LeaveBalances({ version }: { version: number }) {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{rows.map(row =>
         <article key={row.leaveType} className="rounded-lg border border-slate-200 p-3">
           <h3 className="text-sm font-medium">{row.leaveType}</h3>
-          <p className="mt-2 text-lg font-semibold">{row.remainingDays === null ? (row.leaveType === "UNPAID" ? "No cap" : "Not configured") : row.remainingDays + " days left"}</p>
+          <p className="mt-2 text-lg font-semibold">{row.remainingDays === null ? (row.leaveType === "UNPAID" ? "No cap" : "Not configured") : row.remainingDays + (row.remainingDays === 1 ? " day left" : " days left")}</p>
           <p className="text-xs text-slate-500">{row.pendingDays} pending · {row.approvedDays} approved{row.allowanceDays !== null && " · " + row.allowanceDays + " allowance"}</p>
         </article>)}</div>}
   </section>;

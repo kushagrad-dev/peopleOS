@@ -203,7 +203,7 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
       body: { leaveType: 'CASUAL', startDate: '2030-03-01', endDate: '2030-03-02', reason: 'Over allowance' } })).data.draft;
     await request('/assistant/drafts/' + blockedDraft.id + '/confirm', { method: 'PATCH', token: employeeToken, expected: 409 });
     async function managerAccount(name, workspace) {
-      const email = name + '@example.test';
+      const email = name.toLowerCase().replace(/ /g, '-') + '@example.test';
       const invite = (await request('/auth/invitations', { method: 'POST', expected: 201, token: workspace.token, body: { fullName: name, email, role: 'MANAGER' } })).data;
       await request('/auth/register', { method: 'POST', expected: 201, body: { invitationToken: invite.invitationToken, password } });
       const login = (await request('/auth/login', { method: 'POST', expected: 201, body: { tenantId: workspace.tenant, email, password } })).data;

@@ -141,6 +141,17 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     assert.equal(await guest.getByRole('link', { name: 'Audit history' }).count(), 0);
     assert.equal(await guest.getByRole('link', { name: 'People' }).count(), 0);
     // Configure leave allowance with the real HR UI before submitting a draft.
+    const managerEmail = 'browser-manager@example.test';
+    const managerInvite = await fetch(api + '/auth/invitations', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken }, body: JSON.stringify({ fullName: 'Browser Manager', email: managerEmail, role: 'MANAGER' }) });
+    assert.equal(managerInvite.status, 201);
+    const managerRegistration = await fetch(api + '/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ invitationToken: (await managerInvite.json()).invitationToken, password }) });
+    assert.equal(managerRegistration.status, 201);
+    await page.locator('#overview').getByRole('button', { name: 'Refresh', exact: true }).click();
+    await page.getByLabel('Reporting employee').locator('option').filter({ hasText: 'Browser Invited' }).waitFor({ state: 'attached' });
+    await page.getByLabel('Reporting employee').selectOption({ label: 'Browser Invited' });
+    await page.getByLabel('Reporting manager').selectOption({ label: 'Browser Manager' });
+    await page.getByRole('button', { name: 'Save reporting manager' }).click();
+    await page.getByText('Reporting manager saved.', { exact: true }).waitFor();
     await page.getByLabel('Allowance year').fill('2030');
     await page.getByLabel('Allowance type').selectOption('CASUAL');
     await page.getByLabel('Allowance days').fill('3');
@@ -163,9 +174,18 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     await guestAssistant.getByText('Leave request submitted for review.', { exact: true }).waitFor();
     await guestAssistant.getByRole('button', { name: 'My leave summary' }).click();
     await guestAssistant.getByText('PENDING', { exact: true }).waitFor();
-    await guest.getByText('1 days left', { exact: true }).waitFor();
-    const team = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Team leave requests', exact: true }) }).last();
-    await team.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await guest.getByText('1 day left', { exact: true }).waitFor();
+    const managerContext = await browser.newContext();
+    const managerPage = await managerContext.newPage();
+    await managerPage.goto(origin);
+    await managerPage.getByPlaceholder('Enter your company tenant ID').fill(tenant.id);
+    await managerPage.getByPlaceholder('you@company.com').fill(managerEmail);
+    await managerPage.getByPlaceholder('Enter your password').fill(password);
+    await login(managerPage).click();
+    await managerPage.getByRole('heading', { name: 'Welcome, Browser Manager' }).waitFor();
+    assert.equal(await managerPage.getByRole('link', { name: 'People' }).count(), 0);
+    assert.equal(await managerPage.getByRole('heading', { name: 'Leave settings' }).count(), 0);
+    const team = managerPage.locator('section').filter({ has: managerPage.getByRole('heading', { name: 'Team leave requests', exact: true }) }).last();
     const requestCard = team.locator('article').filter({ hasText: 'Browser draft test' });
     await requestCard.getByRole('button', { name: 'Approve', exact: true }).click();
     await requestCard.getByText('APPROVED', { exact: true }).waitFor();
@@ -173,6 +193,7 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     const notification = guest.locator('#notifications li').filter({ hasText: 'Leave request approved' });
     await notification.getByRole('button', { name: 'Mark as read' }).click();
     await notification.getByText('Read', { exact: true }).waitFor();
+    await managerContext.close();
     await isolated.close();
     await page.getByRole('button', { name: 'Sign out' }).click();
     await Promise.all([login(page).waitFor(), login(second).waitFor()]);

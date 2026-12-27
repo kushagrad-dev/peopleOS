@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { LeaveRequestStatus, LeaveType, Role, UserStatus, type Prisma } from '@prisma/client';
+import { EmployeeStatus, LeaveRequestStatus, LeaveType, Role, UserStatus, type Prisma } from '@prisma/client';
 
 export const reservedStatuses = [LeaveRequestStatus.PENDING, LeaveRequestStatus.APPROVED];
 const DAY = 86400000;
@@ -63,7 +63,7 @@ export async function notifyReviewers(tx: Prisma.TransactionClient, tenantId: st
   const recipients = await tx.user.findMany({
     where: { tenantId, status: UserStatus.ACTIVE, id: { not: actorId }, OR: [
       { role: { in: [Role.OWNER, Role.ADMIN, Role.HR_MANAGER] } },
-      ...(managerUserId ? [{ id: managerUserId, role: Role.MANAGER }] : []),
+      ...(managerUserId ? [{ id: managerUserId, role: Role.MANAGER, employee: { is: { archivedAt: null, status: { not: EmployeeStatus.EXITED } } } }] : []),
     ] }, select: { id: true },
   });
   if (recipients.length) await tx.leaveNotification.createMany({
