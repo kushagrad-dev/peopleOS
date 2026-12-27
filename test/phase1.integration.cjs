@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const { randomUUID, randomBytes } = require('node:crypto');
 const net = require('node:net');
+const { PrismaClient } = require('@prisma/client');
 
 test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { timeout: 120000 }, async () => {
   const database = process.env.PEOPLEOS_TEST_DATABASE_URL;
@@ -17,6 +18,7 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
   const port = socket.address().port;
   await new Promise((resolve) => socket.close(resolve));
   const origin = 'http://localhost:5173';
+  const db = new PrismaClient({ datasources: { db: { url: database } } });
   const server = spawn(process.execPath, ['dist/main.js'], {
     env: { ...process.env, NODE_ENV: 'test', PORT: String(port), DATABASE_URL: database,
       JWT_SECRET: randomBytes(32).toString('hex'), FRONTEND_ORIGINS: origin },
@@ -55,6 +57,9 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     const a = await workspace();
     const b = await workspace();
     assert.ok(a.cookie && b.cookie);
+    const [role] = await db.$queryRaw`SELECT NOT (rolsuper OR rolbypassrls) AS restricted FROM pg_roles WHERE rolname = current_user`;
+    assert.equal(role.restricted, true, 'RLS must be tested using a non-bypass runtime role');
+    assert.equal(await db.tenant.count(), 0, 'Unscoped tenant query must fail closed');
     await request('/auth/login', { method: 'POST', expected: 401,
       body: { tenantId: b.tenant, email: a.email, password } });
     const { data: dep } = await request('/departments', { method: 'POST', expected: 201,
@@ -62,6 +67,23 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     const { data: emp } = await request('/employees', { method: 'POST', expected: 201,
       token: a.token, body: { fullName: 'Test Employee', employeeCode: 'TEST-1',
         workEmail: 'employee@example.test', departmentId: dep.department.id } });
+    // Deliberately omit application tenant filters to exercise database policies.
+    assert.equal(await db.employee.count(), 0);
+    await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT set_config('peopleos.tenant_id', ${a.tenant}, true)`;
+      assert.equal(await tx.employee.count(), 1);
+      assert.equal(await tx.tenant.findUnique({ where: { id: b.tenant } }), null);
+    });
+    assert.equal(await db.employee.count(), 0, 'Transaction-local scope must not leak');
+    await assert.rejects(db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT set_config('peopleos.tenant_id', ${b.tenant}, true)`;
+      await tx.department.create({ data: { tenantId: a.tenant, name: 'Forbidden insert' } });
+    }));
+    await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT set_config('peopleos.tenant_id', ${b.tenant}, true)`;
+      const result = await tx.employee.updateMany({ where: { id: emp.employee.id }, data: { fullName: 'Forbidden update' } });
+      assert.equal(result.count, 0);
+    });
     const list = await request('/employees', { token: b.token });
     assert.equal(list.data.totalEmployees, 0);
     await request('/employees/' + emp.employee.id + '/status', { method: 'PATCH', expected: 404,
@@ -73,6 +95,14 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
 
     const invite = await request('/auth/invitations', { method: 'POST', token: a.token, expected: 201,
       body: { email: 'invited@example.test', fullName: 'Invited Employee', role: 'EMPLOYEE' } });
+    const invitationHash = require('node:crypto').createHash('sha256').update(invite.data.invitationToken).digest('hex');
+    await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT set_config('peopleos.invitation_hash', ${invitationHash}, true)`;
+      assert.equal(await tx.invitation.count(), 1);
+      assert.equal(await tx.user.count(), 0);
+      const result = await tx.invitation.updateMany({ data: { acceptedAt: new Date() } });
+      assert.equal(result.count, 0, 'Token bootstrap scope must be read-only');
+    });
     await request('/auth/register', { method: 'POST', expected: 201,
       body: { invitationToken: invite.data.invitationToken, password } });
     await request('/auth/register', { method: 'POST', expected: 400,
@@ -94,5 +124,6 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     await request('/auth/profile', { token: b.token });
   } finally {
     server.kill();
+    await db.$disconnect();
   }
 });

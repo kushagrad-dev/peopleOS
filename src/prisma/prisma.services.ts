@@ -4,7 +4,7 @@ import {
   OnModuleInit,
   OnModuleDestroy,
 } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 
 @Injectable()
 export class PrismaService
@@ -13,7 +13,43 @@ export class PrismaService
 {
   async onModuleInit() {
     await this.$connect();
+    if (process.env.NODE_ENV === 'production') {
+      const [role] = await this.$queryRaw<{ safe: boolean }[]>`
+        SELECT NOT (r.rolsuper OR r.rolbypassrls)
+          AND (SELECT count(*) = 7 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity
+            AND NOT pg_has_role(current_user, c.relowner, 'MEMBER'))
+            FROM pg_class c JOIN pg_namespace n ON c.relnamespace = n.oid
+            WHERE n.nspname = 'public' AND c.relname IN
+              ('Tenant','User','Department','Employee','Invitation','LeaveRequest','AuthSession'))
+          AS safe FROM pg_roles r WHERE r.rolname = current_user
+      `;
+      if (!role?.safe) throw new Error('Database must use a non-owner runtime role with enforced RLS');
+    }
     console.log('PeopleOS database connected successfully');
+  }
+
+  inTenant<T>(tenantId: string, action: (tx: Prisma.TransactionClient) => Promise<T>) {
+    return this.scoped(tenantId, '', '', action);
+  }
+
+  byInvitation<T>(hash: string, action: (tx: Prisma.TransactionClient) => Promise<T>) {
+    return this.scoped('', hash, '', action);
+  }
+
+  bySession<T>(hash: string, action: (tx: Prisma.TransactionClient) => Promise<T>) {
+    return this.scoped('', '', hash, action);
+  }
+
+  private scoped<T>(
+    tenant: string, invitation: string, session: string,
+    action: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return this.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT set_config('peopleos.tenant_id', ${tenant}, true) AS tenant,
+        set_config('peopleos.invitation_hash', ${invitation}, true) AS invitation,
+        set_config('peopleos.session_hash', ${session}, true) AS session`;
+      return action(tx);
+    });
   }
 
   async onModuleDestroy() {

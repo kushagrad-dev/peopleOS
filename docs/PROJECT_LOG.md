@@ -514,3 +514,9 @@ Migration is additive. Do not run the integration suite against real HR records.
 
 ## Phase 1 browser regression — 27 December 2026
 Added automated Chromium testing for live sign-in, reload, simultaneous tab restoration, HttpOnly cookie behavior, isolated browser contexts and cross-tab sign-out. Web Locks serialize refresh cookie changes in supporting browsers, and BroadcastChannel clears other tabs after explicit login/logout. Auth tokens remain in memory. The test uses synthetic records and disposable PostgreSQL. CI execution pending for this commit; browsers without Web Locks/BroadcastChannel still need compatibility testing.
+
+
+## Phase 1 database isolation — 27 December 2026
+Implemented forced RLS on Tenant, User, Department, Employee, Invitation, LeaveRequest and AuthSession. Scoped application operations use Prisma interactive transactions with bound transaction-local settings; login/onboarding/refresh bootstrap selects are narrowly scoped, and mutation requires tenant context. The public database health endpoint now runs SELECT 1 instead of enumerating companies. Production startup rejects superuser, RLS bypass and table-owner roles. CI provisions an isolated least-privilege role and asserts direct unscoped reads are empty, cross-tenant writes fail, token bootstrap scope is read-only and context does not persist outside a transaction.
+
+Deployment: apply migrations using a separate migration-owner connection, provision runtime role with ops/create-runtime-role.sql and an independently assigned password, configure DATABASE_URL to the runtime role, and configure the frontend origins. Do not apply production migrations without backup and staging verification. Local development using a database superuser may bypass RLS, so use the restricted role to exercise the policies. Browser and RLS CI results pending for this milestone.

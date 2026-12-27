@@ -11,7 +11,7 @@ describe('JwtStrategy tenant and session checks', () => {
   const findFirst = jest.fn();
   const strategy = new JwtStrategy(
     { getOrThrow: () => 'isolated-unit-test-secret' } as unknown as ConfigService,
-    { authSession: { findFirst } } as unknown as PrismaService,
+    { inTenant: (_tenant: string, action: (tx: unknown) => unknown) => action({ authSession: { findFirst } }) } as unknown as PrismaService,
   );
   const payload = { sid: 'session-1', sub: 'user-1', tenantId: 'tenant-1', role: 'OWNER', email: 'test@example.com' };
 

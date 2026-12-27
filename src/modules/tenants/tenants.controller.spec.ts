@@ -7,7 +7,7 @@ describe('TenantsController', () => {
   let controller: TenantsController;
 
   const prismaMock = {
-    $transaction: jest.fn(),
+    inTenant: jest.fn(),
   };
 
   beforeEach(async () => {

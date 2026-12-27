@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { Prisma, Role, UserStatus } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { randomUUID } from 'crypto';
 import { PrismaService } from '../../prisma/prisma.services';
 import { AuthRateLimitGuard } from '../auth/guards/auth-rate-limit.guard';
 import { CreateTenantDto } from './dto/create-tenant.dto';
@@ -26,9 +27,11 @@ export class TenantsController {
     const passwordHash = await bcrypt.hash(body.password, 12);
 
     try {
-      const result = await this.prisma.$transaction(async (tx) => {
+      const tenantId = randomUUID();
+      const result = await this.prisma.inTenant(tenantId, async (tx) => {
         const tenant = await tx.tenant.create({
           data: {
+            id: tenantId,
             name: body.name,
             slug: body.slug,
           },

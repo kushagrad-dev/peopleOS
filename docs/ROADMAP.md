@@ -13,7 +13,7 @@
 - [x] Tenant context and initial isolation tests (prior manual and unit verification)
 - [x] Refresh sessions, logout and single-process rate limiting (API and unit tests passed; browser verification pending)
 - [x] Run the two-tenant PostgreSQL integration suite (GitHub Actions, 27 December 2026)
-- [ ] Database-level RLS and least-privilege database role (not enabled yet)
+- [ ] Database-level RLS and least-privilege database role (implemented; CI verification pending)
 
 ## Phase 2 — Employee Core
 - [ ] Employee CRUD with tenant scoping (create/read/update/status implemented; archival/delete pending)

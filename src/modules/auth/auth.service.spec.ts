@@ -34,7 +34,9 @@ describe('AuthService', () => {
       findUnique: jest.fn(),
     },
     authSession: { create: jest.fn(), findUnique: jest.fn(), updateMany: jest.fn() },
-    $transaction: jest.fn(),
+    inTenant: jest.fn(),
+    byInvitation: jest.fn(),
+    bySession: jest.fn(),
   };
 
   const jwtMock = { signAsync: jest.fn() };
@@ -46,9 +48,14 @@ describe('AuthService', () => {
     txMock.employee.updateMany.mockResolvedValue({ count: 1 });
     txMock.employee.create.mockResolvedValue({ id: 'employee-1' });
 
-    prismaMock.$transaction.mockImplementation(
-      (callback: (tx: typeof txMock) => unknown) => callback(txMock),
-    );
+    prismaMock.inTenant.mockImplementation((_tenant, callback) => callback({
+      ...txMock,
+      user: { ...prismaMock.user, ...txMock.user },
+      invitation: { ...prismaMock.invitation, ...txMock.invitation },
+      authSession: prismaMock.authSession,
+    }));
+    prismaMock.byInvitation.mockImplementation((_hash, callback) => callback(prismaMock));
+    prismaMock.bySession.mockImplementation((_hash, callback) => callback(prismaMock));
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -315,9 +322,10 @@ describe('AuthService', () => {
     });
 
     it('revokes the session matching the hashed refresh token on logout', async () => {
+      prismaMock.authSession.findUnique.mockResolvedValue(session);
       await service.logout(token);
       expect(prismaMock.authSession.updateMany).toHaveBeenCalledWith({
-        where: { tokenHash: createHash('sha256').update(token).digest('hex'), revokedAt: null },
+        where: { tokenHash: createHash('sha256').update(token).digest('hex'), tenantId: session.tenantId, revokedAt: null },
         data: { revokedAt: expect.any(Date) },
       });
     });

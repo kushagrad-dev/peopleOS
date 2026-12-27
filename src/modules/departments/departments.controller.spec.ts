@@ -9,6 +9,7 @@ describe('DepartmentsController', () => {
   let controller: DepartmentsController;
 
   const prismaMock = {
+    inTenant: jest.fn(),
     department: {
       create: jest.fn(),
       findMany: jest.fn(),
@@ -30,6 +31,7 @@ describe('DepartmentsController', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    prismaMock.inTenant.mockImplementation((_tenant, action) => action(prismaMock));
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [DepartmentsController],

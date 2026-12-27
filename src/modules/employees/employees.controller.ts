@@ -41,87 +41,89 @@ export class EmployeesController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() body: UpdateEmployeeDto,
   ) {
-    if (Object.keys(body).length === 0) {
-      throw new BadRequestException(
-        'At least one field is required to update',
-      );
-    }
-
-    const data: Prisma.EmployeeUncheckedUpdateInput = {};
-
-    if (body.employeeCode !== undefined) {
-      data.employeeCode = body.employeeCode.trim();
-    }
-
-    if (body.fullName !== undefined) {
-      data.fullName = body.fullName.trim();
-    }
-
-    if (body.workEmail !== undefined) {
-      data.workEmail = body.workEmail.trim().toLowerCase();
-    }
-
-    if (body.departmentId !== undefined) {
-      const department = await this.prisma.department.findFirst({
-        where: {
-          id: body.departmentId,
-          tenantId: user.tenantId,
-        },
-      });
-
-      if (!department) {
+    return this.prisma.inTenant(user.tenantId, async (tx) => {
+      if (Object.keys(body).length === 0) {
         throw new BadRequestException(
-          'Invalid department for this tenant',
+          'At least one field is required to update',
         );
       }
 
-      data.departmentId = body.departmentId;
-    }
+      const data: Prisma.EmployeeUncheckedUpdateInput = {};
 
-    if (body.jobTitle !== undefined) {
-      data.jobTitle = body.jobTitle.trim();
-    }
-
-    if (body.joiningDate !== undefined) {
-      data.joiningDate = new Date(body.joiningDate);
-    }
-
-    try {
-      const result = await this.prisma.employee.updateMany({
-        where: {
-          id,
-          tenantId: user.tenantId,
-        },
-        data,
-      });
-
-      if (result.count !== 1) {
-        throw new NotFoundException('Employee not found');
+      if (body.employeeCode !== undefined) {
+        data.employeeCode = body.employeeCode.trim();
       }
 
-      const employee = await this.prisma.employee.findFirst({
-        where: {
-          id,
-          tenantId: user.tenantId,
-        },
-      });
-
-      return {
-        message: 'Employee updated successfully',
-        employee,
-      };
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        throw new ConflictException(
-          'Employee code or work email already exists for this company',
-        );
+      if (body.fullName !== undefined) {
+        data.fullName = body.fullName.trim();
       }
 
-      throw error;
-    }
+      if (body.workEmail !== undefined) {
+        data.workEmail = body.workEmail.trim().toLowerCase();
+      }
+
+      if (body.departmentId !== undefined) {
+        const department = await tx.department.findFirst({
+          where: {
+            id: body.departmentId,
+            tenantId: user.tenantId,
+          },
+        });
+
+        if (!department) {
+          throw new BadRequestException(
+            'Invalid department for this tenant',
+          );
+        }
+
+        data.departmentId = body.departmentId;
+      }
+
+      if (body.jobTitle !== undefined) {
+        data.jobTitle = body.jobTitle.trim();
+      }
+
+      if (body.joiningDate !== undefined) {
+        data.joiningDate = new Date(body.joiningDate);
+      }
+
+      try {
+        const result = await tx.employee.updateMany({
+          where: {
+            id,
+            tenantId: user.tenantId,
+          },
+          data,
+        });
+
+        if (result.count !== 1) {
+          throw new NotFoundException('Employee not found');
+        }
+
+        const employee = await tx.employee.findFirst({
+          where: {
+            id,
+            tenantId: user.tenantId,
+          },
+        });
+
+        return {
+          message: 'Employee updated successfully',
+          employee,
+        };
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002'
+        ) {
+          throw new ConflictException(
+            'Employee code or work email already exists for this company',
+          );
+        }
+
+        throw error;
+      }
+    });
   }
 
   // UPDATE EMPLOYEE STATUS
@@ -132,31 +134,33 @@ export class EmployeesController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() body: UpdateEmployeeStatusDto,
   ) {
-    const result = await this.prisma.employee.updateMany({
-      where: {
-        id,
-        tenantId: user.tenantId,
-      },
-      data: {
-        status: body.status,
-      },
+    return this.prisma.inTenant(user.tenantId, async (tx) => {
+      const result = await tx.employee.updateMany({
+        where: {
+          id,
+          tenantId: user.tenantId,
+        },
+        data: {
+          status: body.status,
+        },
+      });
+
+      if (result.count !== 1) {
+        throw new NotFoundException('Employee not found');
+      }
+
+      const employee = await tx.employee.findFirst({
+        where: {
+          id,
+          tenantId: user.tenantId,
+        },
+      });
+
+      return {
+        message: 'Employee status updated successfully',
+        employee,
+      };
     });
-
-    if (result.count !== 1) {
-      throw new NotFoundException('Employee not found');
-    }
-
-    const employee = await this.prisma.employee.findFirst({
-      where: {
-        id,
-        tenantId: user.tenantId,
-      },
-    });
-
-    return {
-      message: 'Employee status updated successfully',
-      employee,
-    };
   }
 
   // CREATE EMPLOYEE
@@ -166,61 +170,63 @@ export class EmployeesController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() body: CreateEmployeeDto,
   ) {
-    const {
-      employeeCode,
-      fullName,
-      workEmail,
-      departmentId,
-      jobTitle,
-      joiningDate,
-    } = body;
+    return this.prisma.inTenant(user.tenantId, async (tx) => {
+      const {
+        employeeCode,
+        fullName,
+        workEmail,
+        departmentId,
+        jobTitle,
+        joiningDate,
+      } = body;
 
-    if (departmentId) {
-      const department = await this.prisma.department.findFirst({
-        where: {
-          id: departmentId,
-          tenantId: user.tenantId,
-        },
-      });
+      if (departmentId) {
+        const department = await tx.department.findFirst({
+          where: {
+            id: departmentId,
+            tenantId: user.tenantId,
+          },
+        });
 
-      if (!department) {
-        throw new BadRequestException(
-          'Invalid department for this tenant',
-        );
-      }
-    }
-
-    try {
-      const employee = await this.prisma.employee.create({
-        data: {
-          tenantId: user.tenantId,
-          employeeCode,
-          fullName,
-          workEmail,
-          departmentId,
-          jobTitle,
-          joiningDate: joiningDate
-            ? new Date(joiningDate)
-            : undefined,
-        },
-      });
-
-      return {
-        message: 'Employee created successfully',
-        employee,
-      };
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        throw new ConflictException(
-          'Employee code or work email already exists for this company',
-        );
+        if (!department) {
+          throw new BadRequestException(
+            'Invalid department for this tenant',
+          );
+        }
       }
 
-      throw error;
-    }
+      try {
+        const employee = await tx.employee.create({
+          data: {
+            tenantId: user.tenantId,
+            employeeCode,
+            fullName,
+            workEmail,
+            departmentId,
+            jobTitle,
+            joiningDate: joiningDate
+              ? new Date(joiningDate)
+              : undefined,
+          },
+        });
+
+        return {
+          message: 'Employee created successfully',
+          employee,
+        };
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002'
+        ) {
+          throw new ConflictException(
+            'Employee code or work email already exists for this company',
+          );
+        }
+
+        throw error;
+      }
+    });
   }
 
   // GET EMPLOYEES FOR AUTHENTICATED TENANT
@@ -229,19 +235,21 @@ export class EmployeesController {
   async getEmployees(
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const employees = await this.prisma.employee.findMany({
-      where: {
-        tenantId: user.tenantId,
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    });
+    return this.prisma.inTenant(user.tenantId, async (tx) => {
+      const employees = await tx.employee.findMany({
+        where: {
+          tenantId: user.tenantId,
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+      });
 
-    return {
-      message: 'Employees retrieved successfully',
-      totalEmployees: employees.length,
-      employees,
-    };
+      return {
+        message: 'Employees retrieved successfully',
+        totalEmployees: employees.length,
+        employees,
+      };
+    });
   }
 }

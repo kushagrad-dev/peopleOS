@@ -34,7 +34,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (!payload.sid || !payload.sub || !payload.tenantId) {
       throw new UnauthorizedException('Invalid session');
     }
-    const session = await this.prisma.authSession.findFirst({
+    const session = await this.prisma.inTenant(payload.tenantId, (tx) => tx.authSession.findFirst({
       where: {
         id: payload.sid,
         userId: payload.sub,
@@ -43,7 +43,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         expiresAt: { gt: new Date() },
       },
       include: { user: true },
-    });
+    }));
     const user = session?.user;
 
     if (!user || user.status !== 'ACTIVE') {
