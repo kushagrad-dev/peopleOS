@@ -11,8 +11,8 @@
 - [x] Tenant/company creation
 - [x] Authentication and role model
 - [x] Tenant context and initial isolation tests (prior manual and unit verification)
-- [ ] Refresh sessions, logout and rate limiting: implemented in Phase 1 hardening, verification pending
-- [ ] Run the two-tenant PostgreSQL integration suite
+- [x] Refresh sessions, logout and single-process rate limiting (API and unit tests passed; browser verification pending)
+- [x] Run the two-tenant PostgreSQL integration suite (GitHub Actions, 27 December 2026)
 - [ ] Database-level RLS and least-privilege database role (not enabled yet)
 
 ## Phase 2 — Employee Core
