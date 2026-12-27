@@ -242,6 +242,82 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     assert.ok(employeeInbox.some(n => n.event === 'REJECTED' && n.leaveId === direct.id));
     await request('/leaves/' + direct.id + '/review', { method: 'PATCH', token: manager.token, expected: 409, body: { status: 'APPROVED' } });
 
+    // Phase 5: integer payroll, effective structures, transactional snapshots, idempotency and privacy.
+    const payrollPeriod = '2030-06';
+    const salaryBody = { effectiveMonth: '2030-01', currency: 'INR', baseMinor: 100050, allowanceMinor: 10025, deductionMinor: 5075 };
+    const salaryPath = '/payroll/salaries/' + report.id;
+    await request('/payroll/salaries?period=' + payrollPeriod, { token: employeeToken, expected: 403 });
+    await request('/payroll/runs', { token: manager.token, expected: 403 });
+    await request(salaryPath, { method: 'PATCH', token: b.token, body: salaryBody, expected: 404 });
+    await request(salaryPath, { method: 'PATCH', token: employeeToken, body: salaryBody, expected: 403 });
+    await request(salaryPath, { method: 'PATCH', token: a.token, body: { ...salaryBody, deductionMinor: 999999 }, expected: 400 });
+    await request(salaryPath, { method: 'PATCH', token: a.token, body: { ...salaryBody, baseMinor: 0.1 }, expected: 400 });
+    await request('/payroll/runs', { method: 'POST', token: a.token, body: { period: payrollPeriod }, expected: 409 });
+    assert.equal((await request('/payroll/runs', { token: a.token })).data.runs.length, 0);
+    const payrollEmployees = (await request('/payroll/salaries?period=' + payrollPeriod, { token: a.token })).data.employees;
+    assert.equal(payrollEmployees.length, 3);
+    assert.ok(!payrollEmployees.some(e => e.id === emp.employee.id));
+    for (const person of payrollEmployees) {
+      await request('/payroll/salaries/' + person.id, { method: 'PATCH', token: a.token,
+        body: person.id === report.id ? salaryBody : { ...salaryBody, currency: 'USD' } });
+    }
+    // A future salary must not alter a prior month.
+    await request(salaryPath, { method: 'PATCH', token: a.token, body: { ...salaryBody, effectiveMonth: '2030-07', baseMinor: 200000 } });
+    assert.equal((await request('/payroll/salaries?period=' + payrollPeriod, { token: a.token })).data.employees.find(e => e.id === report.id).salary.baseMinor, 100050);
+    assert.equal(await db.salaryStructure.count(), 0);
+    assert.equal(await db.payrollRun.count(), 0);
+    assert.equal(await db.payrollItem.count(), 0);
+    const createPreview = () => request('/payroll/runs', { method: 'POST', token: a.token, body: { period: payrollPeriod }, expected: 201 });
+    const previews = await Promise.all([createPreview(), createPreview()]);
+    const first = previews[0].data;
+    assert.equal(first.run.id, previews[1].data.run.id);
+    assert.equal(first.run.items.length, 3);
+    assert.equal(first.run.items.find(e => e.employeeId === report.id).netMinor, 105000);
+    assert.equal(first.totals.length, 2);
+    assert.equal(first.run.revision, 1);
+    const runPath = '/payroll/runs/' + first.run.id;
+    assert.equal((await request('/payroll/payslips/my', { token: employeeToken })).data.payslips.length, 0);
+    await request(runPath, { token: employeeToken, expected: 403 });
+    await request(runPath, { token: b.token, expected: 404 });
+    await request(runPath + '/approve', { method: 'PATCH', token: b.token, body: { revision: 1 }, expected: 404 });
+    await request(runPath + '/approve', { method: 'PATCH', token: manager.token, body: { revision: 1 }, expected: 403 });
+    await request(salaryPath, { method: 'PATCH', token: a.token, body: { ...salaryBody, effectiveMonth: payrollPeriod, baseMinor: 110050 } });
+    assert.equal((await createPreview()).data.run.items.find(e => e.employeeId === report.id).netMinor, 105000);
+    const rebuilt = (await request(runPath + '/refresh', { method: 'PATCH', token: a.token, body: { revision: 1 } })).data.run;
+    assert.equal(rebuilt.revision, 2);
+    assert.equal(rebuilt.items.find(e => e.employeeId === report.id).netMinor, 115000);
+    await request(runPath + '/approve', { method: 'PATCH', token: a.token, body: { revision: 1 }, expected: 409 });
+    const approve = () => request(runPath + '/approve', { method: 'PATCH', token: a.token, body: { revision: 2 } });
+    const approvals = await Promise.all([approve(), approve()]);
+    assert.equal(approvals[0].data.run.status, 'APPROVED');
+    assert.equal(approvals[0].data.run.approvedAt, approvals[1].data.run.approvedAt);
+    await request(runPath + '/refresh', { method: 'PATCH', token: a.token, body: { revision: 2 }, expected: 409 });
+    await request(salaryPath, { method: 'PATCH', token: a.token, body: { ...salaryBody, effectiveMonth: payrollPeriod, baseMinor: 130000 } });
+    const own = (await request('/payroll/payslips/my', { token: employeeToken })).data.payslips;
+    assert.equal(own.length, 1);
+    assert.equal(own[0].employeeId, report.id);
+    assert.equal(own[0].netMinor, 115000);
+    assert.equal(own[0].run.period, payrollPeriod);
+    const mgrSlips = (await request('/payroll/payslips/my', { token: manager.token })).data.payslips;
+    assert.equal(mgrSlips.length, 1);
+    assert.notEqual(mgrSlips[0].employeeId, report.id);
+    assert.equal((await request('/payroll/payslips/my', { token: foreign.token })).data.payslips.length, 0);
+    assert.equal((await request('/payroll/runs', { token: b.token })).data.runs.length, 0);
+    await db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT set_config('peopleos.tenant_id', ${a.tenant}, true)`;
+      assert.equal((await tx.payrollRun.updateMany({ where: { id: first.run.id }, data: { revision: 3 } })).count, 0);
+      assert.equal((await tx.payrollItem.deleteMany({ where: { runId: first.run.id } })).count, 0);
+    });
+    // Even a restricted-role SQL transaction cannot append items to approved payroll.
+    await assert.rejects(db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT set_config('peopleos.tenant_id', ${a.tenant}, true)`;
+      await tx.payrollItem.create({ data: { tenantId: a.tenant, runId: first.run.id, employeeId: emp.employee.id,
+        employeeName: 'Invalid insertion', employeeCode: 'BLOCKED', currency: 'INR',
+        baseMinor: 100, allowanceMinor: 0, deductionMinor: 0, grossMinor: 100, netMinor: 100 } });
+    }));
+    const payrollAudit = (await request('/audit', { token: a.token })).data.events;
+    assert.equal(payrollAudit.filter(e => e.entityId === first.run.id && e.action === 'STATUS_CHANGED').length, 1);
+
     await request('/auth/refresh', { method: 'POST', cookie: a.cookie, from: 'https://untrusted.example', expected: 403 });
     const refreshed = await request('/auth/refresh', { method: 'POST', cookie: a.cookie });
     assert.notEqual(refreshed.cookie, a.cookie);

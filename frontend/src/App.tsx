@@ -6,6 +6,7 @@ import TeamLeaveRequests from "./TeamLeaveRequests";
 import EmployeeDirectory from "./EmployeeDirectory";
 import AuditLog from "./AuditLog";
 import HrAssistant from "./HrAssistant";
+import Payroll from "./Payroll";
 import { LeaveBalances, LeaveSettings, LeaveNotifications } from "./LeaveWorkflow";
 import { useEffect, useState } from "react";
 import axios from "axios";
@@ -199,6 +200,7 @@ function App() {
             </a>
             <a href="#notifications" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Notifications</a>
             {canAudit && <a href="#audit" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Audit history</a>}
+            <a href="#payroll" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">{canAudit ? "Payroll" : "Payslips"}</a>
             <a href="#assistant" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">HR assistant</a>
           </nav>
 
@@ -275,6 +277,7 @@ function App() {
             <LeaveNotifications version={overviewVersion} />
           </div>
 
+          <Payroll canManage={canAudit} version={overviewVersion} onChanged={() => setOverviewVersion(v => v + 1)} />
           <HrAssistant role={user.role} onSubmitted={() => { setAssistantLeaveVersion(v => v + 1); setOverviewVersion(v => v + 1); }} />
           {canAudit && <AuditLog version={overviewVersion} />}
           <div className="mt-8 space-y-4 rounded-xl bg-slate-50 p-5">
