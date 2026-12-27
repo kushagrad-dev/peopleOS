@@ -10,6 +10,7 @@ describe('DepartmentsController', () => {
 
   const prismaMock = {
     inTenant: jest.fn(),
+    auditEvent: { create: jest.fn() },
     department: {
       create: jest.fn(),
       findMany: jest.fn(),

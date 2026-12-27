@@ -10,6 +10,7 @@ describe('EmployeesController', () => {
 
   const prismaMock = {
     inTenant: jest.fn(),
+    auditEvent: { create: jest.fn() },
     employee: {
       create: jest.fn(),
       findMany: jest.fn(),
@@ -64,11 +65,13 @@ describe('EmployeesController', () => {
       { fullName: 'Updated Name' },
     );
 
+    expect(prismaMock.auditEvent.create).toHaveBeenCalledWith({ data: { tenantId: 'tenant-1', actorId: 'user-1', action: 'UPDATED', entityType: 'EMPLOYEE', entityId: 'employee-1', changedFields: ['fullName'] } });
     expect(prismaMock.employee.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
           id: 'employee-1',
           tenantId: 'tenant-1',
+          archivedAt: null,
         },
       }),
     );
@@ -105,6 +108,7 @@ describe('EmployeesController', () => {
         where: {
           id: 'employee-1',
           tenantId: 'tenant-1',
+          archivedAt: null,
         },
       }),
     );
@@ -120,5 +124,32 @@ describe('EmployeesController', () => {
         { status: EmployeeStatus.ACTIVE },
       ),
     ).rejects.toThrow(NotFoundException);
+  });
+  it('archives only an exited tenant-owned record and writes an audit event', async () => {
+    prismaMock.employee.updateMany.mockResolvedValue({ count: 1 });
+    await controller.archiveEmployee('employee-1', user);
+    expect(prismaMock.employee.updateMany).toHaveBeenCalledWith({
+      where: { id: 'employee-1', tenantId: 'tenant-1', archivedAt: null, status: EmployeeStatus.EXITED },
+      data: { archivedAt: expect.any(Date) },
+    });
+    expect(prismaMock.auditEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ action: 'ARCHIVED', entityId: 'employee-1' }),
+    });
+  });
+
+  it('does not audit a failed archive', async () => {
+    prismaMock.employee.updateMany.mockResolvedValue({ count: 0 });
+    prismaMock.employee.findFirst.mockResolvedValue(null);
+    await expect(controller.archiveEmployee('other-employee', user)).rejects.toThrow(NotFoundException);
+    expect(prismaMock.auditEvent.create).not.toHaveBeenCalled();
+  });
+
+  it('restores archived records without changing employment status', async () => {
+    prismaMock.employee.updateMany.mockResolvedValue({ count: 1 });
+    await controller.restoreEmployee('employee-1', user);
+    expect(prismaMock.employee.updateMany).toHaveBeenCalledWith({
+      where: { id: 'employee-1', tenantId: 'tenant-1', archivedAt: { not: null } },
+      data: { archivedAt: null },
+    });
   });
 });

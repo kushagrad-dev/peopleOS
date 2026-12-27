@@ -1,8 +1,8 @@
-name: Phase 1 verification
+name: PeopleOS verification
 on:
   pull_request:
   push:
-    branches: [phase1-auth-hardening]
+    branches: [main, 'phase*']
 permissions:
   contents: read
 jobs:

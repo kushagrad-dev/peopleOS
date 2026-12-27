@@ -4,6 +4,7 @@ import AcceptInvitation from "./AcceptInvitation";
 import MyLeaveRequests from "./MyLeaveRequests";
 import TeamLeaveRequests from "./TeamLeaveRequests";
 import EmployeeDirectory from "./EmployeeDirectory";
+import AuditLog from "./AuditLog";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import {
@@ -61,6 +62,7 @@ function App() {
     return () => { active = false; unsubscribe(); };
   }, []);
   const isHR = !!user && ["OWNER", "ADMIN", "HR_MANAGER"].includes(user.role);
+  const canAudit = !!user && ["OWNER", "ADMIN"].includes(user.role);
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
@@ -191,6 +193,7 @@ function App() {
             >
               Leave
             </a>
+            {canAudit && <a href="#audit" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Audit history</a>}
           </nav>
 
           <div id="overview" className="mt-8" aria-live="polite">
@@ -263,6 +266,7 @@ function App() {
             )}
           </div>
 
+          {canAudit && <AuditLog version={overviewVersion} />}
           <div className="mt-8 space-y-4 rounded-xl bg-slate-50 p-5">
             <div className="flex items-center gap-3 text-slate-700">
               <Mail size={18} className="text-slate-400" />

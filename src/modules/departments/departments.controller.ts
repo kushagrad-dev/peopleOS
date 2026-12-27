@@ -13,6 +13,7 @@ import {
 
 import { Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.services';
+import { recordAudit } from '../audit/audit-event';
 
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -47,6 +48,7 @@ export class DepartmentsController {
           },
         });
 
+        await recordAudit(tx, user, 'CREATED', 'DEPARTMENT', department.id);
         return {
           message: 'Department created successfully',
           department,
@@ -119,6 +121,7 @@ export class DepartmentsController {
           },
         });
 
+        await recordAudit(tx, user, 'UPDATED', 'DEPARTMENT', id, ['name']);
         return {
           message: 'Department updated successfully',
           department,
@@ -154,6 +157,7 @@ export class DepartmentsController {
           employees: {
             where: {
               tenantId: user.tenantId,
+              archivedAt: null,
             },
             orderBy: {
               createdAt: 'desc',

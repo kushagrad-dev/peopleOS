@@ -4,7 +4,7 @@ const { spawn } = require('node:child_process');
 const { randomUUID, randomBytes } = require('node:crypto');
 const { chromium } = require('playwright');
 
-test('Chromium: login, reload, concurrent tabs, cookie privacy and logout', { timeout: 120000 }, async () => {
+test('Chromium: session and employee core regression', { timeout: 120000 }, async () => {
   const database = process.env.PEOPLEOS_TEST_DATABASE_URL;
   assert.ok(database, 'Use a separate migrated local test database');
   const url = new URL(database);
@@ -51,6 +51,51 @@ test('Chromium: login, reload, concurrent tabs, cookie privacy and logout', { ti
     await page.getByPlaceholder('Enter your password').fill(password);
     await login(page).click();
     await welcome(page).waitFor();
+    // Exercise the actual employee and department UI against the isolated API.
+    await page.getByRole('button', { name: 'Add department' }).click();
+    const departmentForm = page.locator('form').filter({ has: page.getByRole('heading', { name: 'New department' }) });
+    await departmentForm.getByLabel('Name', { exact: true }).fill('Browser Engineering');
+    await departmentForm.getByRole('button', { name: 'Save', exact: true }).click();
+    const deptRow = page.locator('li').filter({ hasText: 'Browser Engineering' });
+    await deptRow.waitFor();
+    await deptRow.getByRole('button', { name: 'Edit' }).click();
+    const editDepartment = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Edit department' }) });
+    await editDepartment.getByLabel('Name', { exact: true }).fill('Browser Operations');
+    await editDepartment.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.locator('li').filter({ hasText: 'Browser Operations' }).waitFor();
+
+    await page.getByRole('button', { name: 'Add employee' }).click();
+    const employeeForm = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Add employee' }) });
+    await employeeForm.getByLabel('Employee code').fill('BROWSER-1');
+    await employeeForm.getByLabel('Full name').fill('Browser Employee');
+    await employeeForm.getByLabel('Work email').fill('browser-employee@example.test');
+    await employeeForm.getByLabel('Department').selectOption({ label: 'Browser Operations' });
+    await employeeForm.getByRole('button', { name: 'Save employee' }).click();
+    const row = page.locator('li').filter({ hasText: 'Browser Employee' });
+    await row.waitFor();
+    await row.getByRole('button', { name: 'Edit' }).click();
+    const editForm = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Edit employee' }) });
+    await editForm.getByLabel('Job title').fill('Browser Analyst');
+    await editForm.getByRole('button', { name: 'Save employee' }).click();
+    await row.getByText(/Browser Analyst/).waitFor();
+    await row.getByRole('button', { name: 'Edit' }).click();
+    await page.getByRole('combobox', { name: 'Employee status', exact: true }).selectOption('EXITED');
+    await page.getByRole('button', { name: 'Update status' }).click();
+    await row.getByText(/EXITED/).waitFor();
+    page.once('dialog', dialog => dialog.accept());
+    await row.getByRole('button', { name: 'Archive', exact: true }).click();
+    await row.waitFor({ state: 'hidden' });
+    await page.getByRole('button', { name: 'Archived employees' }).click();
+    await row.waitFor();
+    page.once('dialog', dialog => dialog.accept());
+    await row.getByRole('button', { name: 'Restore', exact: true }).click();
+    await row.waitFor({ state: 'hidden' });
+    await page.getByRole('button', { name: 'Current employees' }).click();
+    await row.getByText(/EXITED/).waitFor();
+    const audit = page.locator('#audit');
+    await audit.getByText('EMPLOYEE · ARCHIVED', { exact: true }).waitFor();
+    await audit.getByText('EMPLOYEE · RESTORED', { exact: true }).waitFor();
+
     const cookie = (await context.cookies()).find((item) => item.name === 'peopleos_refresh');
     assert.ok(cookie?.httpOnly);
     assert.equal(cookie.sameSite, 'Lax');
@@ -66,6 +111,23 @@ test('Chromium: login, reload, concurrent tabs, cookie privacy and logout', { ti
     const guest = await isolated.newPage();
     await guest.goto(origin);
     await login(guest).waitFor();
+    // A real invited employee must not see HR or audit navigation.
+    const owner = await fetch(api + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tenantId: tenant.id, email, password }) });
+    assert.equal(owner.status, 201);
+    const { accessToken } = await owner.json();
+    const invitedEmail = 'browser-invited@example.test';
+    const invitation = await fetch(api + '/auth/invitations', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken }, body: JSON.stringify({ fullName: 'Browser Invited', email: invitedEmail, role: 'EMPLOYEE' }) });
+    assert.equal(invitation.status, 201);
+    const { invitationToken } = await invitation.json();
+    const registration = await fetch(api + '/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ invitationToken, password }) });
+    assert.equal(registration.status, 201);
+    await guest.getByPlaceholder('Enter your company tenant ID').fill(tenant.id);
+    await guest.getByPlaceholder('you@company.com').fill(invitedEmail);
+    await guest.getByPlaceholder('Enter your password').fill(password);
+    await login(guest).click();
+    await guest.getByRole('heading', { name: 'Welcome, Browser Invited' }).waitFor();
+    assert.equal(await guest.getByRole('link', { name: 'Audit history' }).count(), 0);
+    assert.equal(await guest.getByRole('link', { name: 'People' }).count(), 0);
     await isolated.close();
     await page.getByRole('button', { name: 'Sign out' }).click();
     await Promise.all([login(page).waitFor(), login(second).waitFor()]);
