@@ -5,6 +5,7 @@ import MyLeaveRequests from "./MyLeaveRequests";
 import TeamLeaveRequests from "./TeamLeaveRequests";
 import EmployeeDirectory from "./EmployeeDirectory";
 import AuditLog from "./AuditLog";
+import HrAssistant from "./HrAssistant";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import {
@@ -51,6 +52,7 @@ function App() {
   const [dashboardLoading, setDashboardLoading] = useState(false);
   const [dashboardError, setDashboardError] = useState("");
   const [overviewVersion, setOverviewVersion] = useState(0);
+  const [assistantLeaveVersion, setAssistantLeaveVersion] = useState(0);
   useEffect(() => {
     // Remove the legacy browser-stored token; new access tokens stay in memory.
     sessionStorage.removeItem("peopleos_token");
@@ -194,6 +196,7 @@ function App() {
               Leave
             </a>
             {canAudit && <a href="#audit" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Audit history</a>}
+            <a href="#assistant" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">HR assistant</a>
           </nav>
 
           <div id="overview" className="mt-8" aria-live="polite">
@@ -255,7 +258,7 @@ function App() {
             </div>
           )}
           <div id="leave" className="mt-8 space-y-4">
-            <MyLeaveRequests
+            <MyLeaveRequests key={assistantLeaveVersion}
               onChanged={() => setOverviewVersion((version) => version + 1)}
             />
             {isHR && (
@@ -266,6 +269,7 @@ function App() {
             )}
           </div>
 
+          <HrAssistant role={user.role} onSubmitted={() => { setAssistantLeaveVersion(v => v + 1); setOverviewVersion(v => v + 1); }} />
           {canAudit && <AuditLog version={overviewVersion} />}
           <div className="mt-8 space-y-4 rounded-xl bg-slate-50 p-5">
             <div className="flex items-center gap-3 text-slate-700">

@@ -55,6 +55,9 @@ model Tenant {
   invitations   Invitation[]
   leaveRequests LeaveRequest[]
   auditEvents   AuditEvent[]
+  policyDocuments PolicyDocument[]
+  assistantDrafts AssistantDraft[]
+  assistantAiEnabled Boolean @default(false)
 }
 
 model User {
@@ -72,6 +75,7 @@ model User {
   invitationsSent Invitation[]   @relation("UserInvitations")
   leaveReviews    LeaveRequest[] @relation("LeaveReviewer")
   sessions        AuthSession[]
+  assistantDrafts AssistantDraft[]
 
   @@unique([tenantId, email])
   @@unique([tenantId, id])
@@ -189,4 +193,34 @@ model AuditEvent {
   tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, createdAt])
+}
+
+
+model PolicyDocument {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @db.Uuid
+  title String
+  content String
+  archivedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  @@unique([tenantId, title])
+  @@index([tenantId, archivedAt])
+}
+
+model AssistantDraft {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @db.Uuid
+  userId String @db.Uuid
+  leaveType LeaveType
+  startDate DateTime @db.Date
+  endDate DateTime @db.Date
+  reason String
+  expiresAt DateTime
+  consumedAt DateTime?
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+  @@index([tenantId, userId, expiresAt])
 }
