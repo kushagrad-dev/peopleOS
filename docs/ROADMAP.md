@@ -33,10 +33,10 @@ Phase 2 development acceptance: complete on 27 December 2026. Archived employees
 - [ ] Notification events and workflow tests
 
 ## Phase 4 — Virtual HR assistant
-- [ ] Company policy knowledge ingestion
-- [ ] Retrieval with tenant filtering
-- [ ] Permission-checked read tools
-- [ ] Confirm-before-write workflow
+- [ ] Company policy knowledge ingestion (text policy API implemented; UI/CI pending)
+- [ ] Retrieval with tenant filtering (PostgreSQL full-text search and optional synthesis implemented; verification pending)
+- [ ] Permission-checked read tools (self leave and HR aggregates implemented; verification pending)
+- [ ] Confirm-before-write workflow (single-use own leave drafts implemented; verification pending)
 
 ## Phase 5 — Payroll preview
 - [ ] Salary structures and calculations

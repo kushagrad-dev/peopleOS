@@ -5,7 +5,7 @@ export function recordAudit(
   tx: Prisma.TransactionClient,
   actor: Pick<AuthenticatedUser, 'tenantId' | 'userId'>,
   action: 'CREATED' | 'UPDATED' | 'STATUS_CHANGED' | 'ARCHIVED' | 'RESTORED',
-  entityType: 'EMPLOYEE' | 'DEPARTMENT',
+  entityType: 'EMPLOYEE' | 'DEPARTMENT' | 'POLICY' | 'TENANT' | 'LEAVE_REQUEST',
   entityId: string,
   changedFields: string[] = [],
 ) {

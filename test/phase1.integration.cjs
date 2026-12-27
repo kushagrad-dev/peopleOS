@@ -146,6 +146,42 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     assert.ok(onboardingAudit.some(e => e.actorId === employee.data.user.id && e.action === 'CREATED' && e.entityType === 'EMPLOYEE'));
     await request('/employees', { expected: 401 });
 
+    // Phase 4: policy evidence, role checks, tenant isolation and explicit confirmation.
+    const employeeToken = employee.data.accessToken;
+    const policy = (await request('/assistant/policies', { method: 'POST', expected: 201, token: a.token,
+      body: { title: 'Volunteer leave', content: 'Volunteer leave may be requested for two days.' } })).data.policy;
+    const evidence = (await request('/assistant/ask', { method: 'POST', expected: 201, token: employeeToken,
+      body: { question: 'volunteer leave' } })).data;
+    assert.equal(evidence.mode, 'extractive');
+    assert.equal(evidence.sources[0].id, policy.id);
+    assert.equal((await request('/assistant/ask', { method: 'POST', expected: 201, token: b.token,
+      body: { question: 'volunteer leave' } })).data.sources.length, 0);
+    assert.equal(await db.policyDocument.count(), 0);
+    await request('/assistant/policies/' + policy.id, { method: 'PATCH', expected: 404, token: b.token,
+      body: { title: 'Other', content: 'Forbidden' } });
+    await request('/assistant/policies', { method: 'POST', expected: 403, token: employeeToken,
+      body: { title: 'Forbidden', content: 'Forbidden' } });
+    await request('/assistant/settings', { method: 'PATCH', expected: 403, token: employeeToken, body: { enabled: true } });
+    await request('/assistant/team-summary', { expected: 403, token: employeeToken });
+    assert.ok((await request('/assistant/team-summary', { token: a.token })).data.employees >= 1);
+    assert.deepEqual((await request('/assistant/my-leave', { token: employeeToken })).data.summary, []);
+    const draft = (await request('/assistant/drafts', { method: 'POST', expected: 201, token: employeeToken,
+      body: { leaveType: 'CASUAL', startDate: '2030-01-05', endDate: '2030-01-06', reason: 'Synthetic test' } })).data.draft;
+    assert.equal((await request('/leaves/my', { token: employeeToken })).data.totalRequests, 0);
+    await request('/assistant/drafts/' + draft.id + '/confirm', { method: 'PATCH', expected: 404, token: b.token });
+    await request('/assistant/drafts/' + draft.id + '/confirm', { method: 'PATCH', expected: 404, token: a.token });
+    const confirmed = await request('/assistant/drafts/' + draft.id + '/confirm', { method: 'PATCH', token: employeeToken });
+    assert.equal(confirmed.data.leave.status, 'PENDING');
+    await request('/assistant/drafts/' + draft.id + '/confirm', { method: 'PATCH', expected: 409, token: employeeToken });
+    assert.equal((await request('/leaves/my', { token: employeeToken })).data.totalRequests, 1);
+    const discarded = (await request('/assistant/drafts', { method: 'POST', expected: 201, token: employeeToken,
+      body: { leaveType: 'CASUAL', startDate: '2030-01-08', endDate: '2030-01-09', reason: 'Discard test' } })).data.draft;
+    await request('/assistant/drafts/' + discarded.id + '/discard', { method: 'PATCH', token: employeeToken });
+    await request('/assistant/drafts/' + discarded.id + '/confirm', { method: 'PATCH', expected: 409, token: employeeToken });
+    await request('/assistant/policies/' + policy.id + '/archive', { method: 'PATCH', token: a.token });
+    assert.equal((await request('/assistant/ask', { method: 'POST', expected: 201, token: employeeToken,
+      body: { question: 'volunteer leave' } })).data.sources.length, 0);
+
     await request('/auth/refresh', { method: 'POST', cookie: a.cookie, from: 'https://untrusted.example', expected: 403 });
     const refreshed = await request('/auth/refresh', { method: 'POST', cookie: a.cookie });
     assert.notEqual(refreshed.cookie, a.cookie);
