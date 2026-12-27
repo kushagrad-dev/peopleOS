@@ -46,6 +46,7 @@ export default function EmployeeStatusEditor({
         <label className="text-sm font-medium text-slate-700">
           Status
           <select
+            aria-label="Employee status"
             value={selected}
             disabled={busy || disabled}
             onChange={(event) => {

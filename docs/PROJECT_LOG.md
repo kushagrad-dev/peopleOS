@@ -535,3 +535,5 @@ Audit foundation CI [52061397067](https://github.com/kushagrad-dev/peopleOS/acti
 
 ### Phase 2 UI and regression — 27 December 2026
 Added current/archived directory controls, explicit confirmation for archive/restore, and owner/admin read-only audit history. Browser coverage extends real Chromium testing to employee creation, editing, status, archive/restore, department creation, audit history and employee access restrictions. CI pending. Hard deletion is deliberately excluded to preserve historical HR records.
+
+First expanded browser CI [52064302047](https://github.com/kushagrad-dev/peopleOS/actions/runs/52064302047): all backend and build checks passed; Chromium timed out locating the status dropdown by exact label. Added a specific accessible name and updated the locator. Rerun pending.

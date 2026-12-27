@@ -79,7 +79,7 @@ test('Chromium: session and employee core regression', { timeout: 120000 }, asyn
     await editForm.getByRole('button', { name: 'Save employee' }).click();
     await row.getByText(/Browser Analyst/).waitFor();
     await row.getByRole('button', { name: 'Edit' }).click();
-    await page.getByLabel('Status', { exact: true }).selectOption('EXITED');
+    await page.getByRole('combobox', { name: 'Employee status', exact: true }).selectOption('EXITED');
     await page.getByRole('button', { name: 'Update status' }).click();
     await row.getByText(/EXITED/).waitFor();
     page.once('dialog', dialog => dialog.accept());
