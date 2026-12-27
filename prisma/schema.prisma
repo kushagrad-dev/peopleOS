@@ -60,6 +60,9 @@ model Tenant {
   assistantAiEnabled Boolean @default(false)
   leavePolicies LeavePolicy[]
   notifications LeaveNotification[]
+  salaryStructures SalaryStructure[]
+  payrollRuns PayrollRun[]
+  payrollItems PayrollItem[]
 }
 
 model User {
@@ -120,6 +123,10 @@ model Employee {
   leaveRequests LeaveRequest[]
   manager User? @relation("LeaveManager", fields: [tenantId, managerUserId], references: [tenantId, id], onDelete: NoAction)
 
+  salaryStructures SalaryStructure[]
+  payrollItems PayrollItem[]
+
+  @@unique([tenantId, id])
   @@index([tenantId, managerUserId])
   @@unique([tenantId, employeeCode])
   @@unique([tenantId, workEmail])
@@ -253,4 +260,60 @@ model LeaveNotification {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user User @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
   @@index([tenantId, userId, createdAt])
+}
+
+enum PayrollStatus {
+  DRAFT
+  APPROVED
+}
+
+model SalaryStructure {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @db.Uuid
+  employeeId String @db.Uuid
+  effectiveMonth String
+  currency String
+  baseMinor Int
+  allowanceMinor Int
+  deductionMinor Int
+  updatedAt DateTime @updatedAt
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: NoAction)
+  @@unique([tenantId, employeeId, effectiveMonth])
+}
+
+model PayrollRun {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @db.Uuid
+  period String
+  status PayrollStatus @default(DRAFT)
+  revision Int @default(1)
+  createdById String @db.Uuid
+  approvedById String? @db.Uuid
+  approvedAt DateTime?
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  items PayrollItem[]
+  @@unique([tenantId, id])
+  @@unique([tenantId, period])
+}
+
+model PayrollItem {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @db.Uuid
+  runId String @db.Uuid
+  employeeId String @db.Uuid
+  employeeName String
+  employeeCode String
+  currency String
+  baseMinor Int
+  allowanceMinor Int
+  deductionMinor Int
+  grossMinor Int
+  netMinor Int
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run PayrollRun @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: NoAction)
+  @@unique([tenantId, runId, employeeId])
+  @@index([tenantId, employeeId])
 }
