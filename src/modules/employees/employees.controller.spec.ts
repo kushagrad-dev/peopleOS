@@ -10,6 +10,7 @@ describe('EmployeesController', () => {
 
   const prismaMock = {
     inTenant: jest.fn(),
+    auditEvent: { create: jest.fn() },
     employee: {
       create: jest.fn(),
       findMany: jest.fn(),
@@ -64,6 +65,7 @@ describe('EmployeesController', () => {
       { fullName: 'Updated Name' },
     );
 
+    expect(prismaMock.auditEvent.create).toHaveBeenCalledWith({ data: { tenantId: 'tenant-1', actorId: 'user-1', action: 'UPDATED', entityType: 'EMPLOYEE', entityId: 'employee-1', changedFields: ['fullName'] } });
     expect(prismaMock.employee.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {

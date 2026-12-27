@@ -21,7 +21,7 @@ Phase 1 development acceptance: complete on 27 December 2026; production hardeni
 ## Phase 2 — Employee Core
 - [ ] Employee CRUD with tenant scoping (create/read/update/status implemented; archival/delete pending)
 - [x] Departments/designations (job title field)
-- [ ] Audit trail for changes
+- [ ] Audit trail for changes (employee/department API implemented; CI and UI pending)
 
 ## Phase 3 — Leave workflows
 - [ ] Leave types and balances

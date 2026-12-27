@@ -84,6 +84,15 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
       const result = await tx.employee.updateMany({ where: { id: emp.employee.id }, data: { fullName: 'Forbidden update' } });
       assert.equal(result.count, 0);
     });
+    const audit = await request('/audit', { token: a.token });
+    assert.ok(audit.data.events.some((event) => event.entityId === emp.employee.id && event.action === 'CREATED'));
+    assert.ok(audit.data.events.some((event) => event.entityId === dep.department.id && event.action === 'CREATED'));
+    const otherAudit = await request('/audit', { token: b.token });
+    assert.equal(otherAudit.data.events.length, 0);
+    await assert.rejects(db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT set_config('peopleos.tenant_id', ${a.tenant}, true)`;
+      await tx.auditEvent.deleteMany();
+    }), 'Runtime role must not delete audit events');
     const list = await request('/employees', { token: b.token });
     assert.equal(list.data.totalEmployees, 0);
     await request('/employees/' + emp.employee.id + '/status', { method: 'PATCH', expected: 404,
@@ -110,6 +119,7 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     const employee = await request('/auth/login', { method: 'POST', expected: 201,
       body: { tenantId: a.tenant, email: 'invited@example.test', password } });
     await request('/employees', { expected: 403, token: employee.data.accessToken });
+    await request('/audit', { expected: 403, token: employee.data.accessToken });
     await request('/employees', { expected: 401 });
 
     await request('/auth/refresh', { method: 'POST', cookie: a.cookie, from: 'https://untrusted.example', expected: 403 });

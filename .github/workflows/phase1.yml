@@ -2,7 +2,7 @@ name: Phase 1 verification
 on:
   pull_request:
   push:
-    branches: [phase1-auth-hardening]
+    branches: [phase1-auth-hardening, phase2-employee-audit]
 permissions:
   contents: read
 jobs:

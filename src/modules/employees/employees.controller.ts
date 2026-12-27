@@ -14,6 +14,7 @@ import {
 
 import { Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.services';
+import { recordAudit } from '../audit/audit-event';
 
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -107,6 +108,7 @@ export class EmployeesController {
           },
         });
 
+        await recordAudit(tx, user, 'UPDATED', 'EMPLOYEE', id, Object.keys(data));
         return {
           message: 'Employee updated successfully',
           employee,
@@ -156,6 +158,7 @@ export class EmployeesController {
         },
       });
 
+      await recordAudit(tx, user, 'STATUS_CHANGED', 'EMPLOYEE', id, ['status']);
       return {
         message: 'Employee status updated successfully',
         employee,
@@ -210,6 +213,7 @@ export class EmployeesController {
           },
         });
 
+        await recordAudit(tx, user, 'CREATED', 'EMPLOYEE', employee.id);
         return {
           message: 'Employee created successfully',
           employee,
