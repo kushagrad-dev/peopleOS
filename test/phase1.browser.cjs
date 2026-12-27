@@ -4,7 +4,7 @@ const { spawn } = require('node:child_process');
 const { randomUUID, randomBytes } = require('node:crypto');
 const { chromium } = require('playwright');
 
-test('Chromium: session and employee core regression', { timeout: 120000 }, async () => {
+test('Chromium: session, employee core and HR assistant regression', { timeout: 120000 }, async () => {
   const database = process.env.PEOPLEOS_TEST_DATABASE_URL;
   assert.ok(database, 'Use a separate migrated local test database');
   const url = new URL(database);
@@ -96,6 +96,18 @@ test('Chromium: session and employee core regression', { timeout: 120000 }, asyn
     await audit.getByText('EMPLOYEE · ARCHIVED', { exact: true }).waitFor();
     await audit.getByText('EMPLOYEE · RESTORED', { exact: true }).waitFor();
 
+    // The policy library is published by an HR role and read by an invited employee.
+    const assistant = page.locator('#assistant');
+    await assistant.getByLabel('Policy title').fill('Browser volunteering');
+    await assistant.getByLabel('Policy text').fill('Employees may request two days for volunteering.');
+    await assistant.getByRole('button', { name: 'Publish policy' }).click();
+    await assistant.locator('li').filter({ hasText: 'Browser volunteering' }).waitFor();
+    await assistant.getByLabel('Policy question').fill('volunteering days');
+    await assistant.getByRole('button', { name: 'Ask HR assistant' }).click();
+    await assistant.getByRole('heading', { name: 'Browser volunteering' }).waitFor();
+    await assistant.getByRole('button', { name: 'Team summary' }).click();
+    await assistant.getByText('pendingLeaves', { exact: true }).waitFor();
+
     const cookie = (await context.cookies()).find((item) => item.name === 'peopleos_refresh');
     assert.ok(cookie?.httpOnly);
     assert.equal(cookie.sameSite, 'Lax');
@@ -128,6 +140,21 @@ test('Chromium: session and employee core regression', { timeout: 120000 }, asyn
     await guest.getByRole('heading', { name: 'Welcome, Browser Invited' }).waitFor();
     assert.equal(await guest.getByRole('link', { name: 'Audit history' }).count(), 0);
     assert.equal(await guest.getByRole('link', { name: 'People' }).count(), 0);
+    const guestAssistant = guest.locator('#assistant');
+    assert.equal(await guestAssistant.getByRole('heading', { name: 'Published policies' }).count(), 0);
+    assert.equal(await guestAssistant.getByRole('button', { name: 'Team summary' }).count(), 0);
+    await guestAssistant.getByLabel('Policy question').fill('volunteering days');
+    await guestAssistant.getByRole('button', { name: 'Ask HR assistant' }).click();
+    await guestAssistant.getByRole('heading', { name: 'Browser volunteering' }).waitFor();
+    await guestAssistant.getByLabel('Draft start date').fill('2030-02-01');
+    await guestAssistant.getByLabel('Draft end date').fill('2030-02-02');
+    await guestAssistant.getByLabel('Draft reason').fill('Browser draft test');
+    await guestAssistant.getByRole('button', { name: 'Preview leave request' }).click();
+    await guestAssistant.getByRole('heading', { name: 'Review before submitting' }).waitFor();
+    await guestAssistant.getByRole('button', { name: 'Confirm and submit leave' }).click();
+    await guestAssistant.getByText('Leave request submitted for review.', { exact: true }).waitFor();
+    await guestAssistant.getByRole('button', { name: 'My leave summary' }).click();
+    await guestAssistant.getByText('PENDING', { exact: true }).waitFor();
     await isolated.close();
     await page.getByRole('button', { name: 'Sign out' }).click();
     await Promise.all([login(page).waitFor(), login(second).waitFor()]);
