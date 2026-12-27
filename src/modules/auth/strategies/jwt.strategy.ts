@@ -10,6 +10,7 @@ import { PrismaService } from '../../../prisma/prisma.services';
 
 interface JwtPayload {
   sub: string;
+  sid: string;
   tenantId: string;
   email: string;
   role: string;
@@ -24,17 +25,26 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
+      algorithms: ['HS256'],
       secretOrKey: configService.getOrThrow<string>('JWT_SECRET'),
     });
   }
 
   async validate(payload: JwtPayload) {
-    const user = await this.prisma.user.findFirst({
+    if (!payload.sid || !payload.sub || !payload.tenantId) {
+      throw new UnauthorizedException('Invalid session');
+    }
+    const session = await this.prisma.inTenant(payload.tenantId, (tx) => tx.authSession.findFirst({
       where: {
-        id: payload.sub,
+        id: payload.sid,
+        userId: payload.sub,
         tenantId: payload.tenantId,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
       },
-    });
+      include: { user: true },
+    }));
+    const user = session?.user;
 
     if (!user || user.status !== 'ACTIVE') {
       throw new UnauthorizedException(

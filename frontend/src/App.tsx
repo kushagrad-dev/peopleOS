@@ -15,22 +15,9 @@ import {
   Users,
   ShieldCheck,
 } from "lucide-react";
-import api from "./lib/api";
+import api, { refreshSession, signIn, signOut, subscribeSession } from "./lib/api";
+import type { User } from "./lib/api";
 
-type User = {
-  id: string;
-  tenantId: string;
-  fullName: string;
-  email: string;
-  role: string;
-  status: string;
-};
-
-type LoginResponse = {
-  message: string;
-  accessToken: string;
-  user: User;
-};
 type DashboardStats = {
   employees: number;
   departments: number;
@@ -56,10 +43,23 @@ function App() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [restoring, setRestoring] = useState(true);
+  const [logoutError, setLogoutError] = useState("");
+  const [loggingOut, setLoggingOut] = useState(false);
   const [stats, setStats] = useState(initialStats);
   const [dashboardLoading, setDashboardLoading] = useState(false);
   const [dashboardError, setDashboardError] = useState("");
   const [overviewVersion, setOverviewVersion] = useState(0);
+  useEffect(() => {
+    // Remove the legacy browser-stored token; new access tokens stay in memory.
+    sessionStorage.removeItem("peopleos_token");
+    const unsubscribe = subscribeSession(setUser);
+    let active = true;
+    void refreshSession().catch(() => undefined).finally(() => {
+      if (active) setRestoring(false);
+    });
+    return () => { active = false; unsubscribe(); };
+  }, []);
   const isHR = !!user && ["OWNER", "ADMIN", "HR_MANAGER"].includes(user.role);
   useEffect(() => {
     if (!user) return;
@@ -110,14 +110,12 @@ function App() {
     setLoading(true);
 
     try {
-      const response = await api.post<LoginResponse>("/auth/login", {
+      await signIn({
         tenantId: tenantId.trim(),
         email: email.trim(),
         password,
       });
 
-      sessionStorage.setItem("peopleos_token", response.data.accessToken);
-      setUser(response.data.user);
       setPassword("");
     } catch (err) {
       if (axios.isAxiosError(err)) {
@@ -133,17 +131,29 @@ function App() {
     }
   }
 
-  function handleLogout() {
-    sessionStorage.removeItem("peopleos_token");
-    setUser(null);
-    setTenantId("");
-    setEmail("");
-    setPassword("");
+  async function handleLogout() {
+    setLogoutError("");
+    setLoggingOut(true);
+    try {
+      await signOut();
+      setTenantId("");
+      setEmail("");
+      setPassword("");
+      setStats(initialStats);
+    } catch {
+      setLogoutError("Unable to sign out. Please try again.");
+    } finally {
+      setLoggingOut(false);
+    }
+  }
+
+  if (restoring) {
+    return <main className="min-h-screen grid place-items-center bg-slate-50 text-slate-600" role="status">Restoring session...</main>;
   }
 
   if (user) {
     return (
-      <main className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+      <main key={user.tenantId + ":" + user.id} className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <section className="w-full max-w-5xl rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
           <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600 text-white">
             <Building2 size={25} />
@@ -269,11 +279,13 @@ function App() {
           </div>
 
           <button
-            onClick={handleLogout}
+            onClick={() => void handleLogout()}
+            disabled={loggingOut}
             className="mt-7 w-full rounded-xl border border-slate-300 px-4 py-3 font-semibold text-slate-700 transition hover:bg-slate-50"
           >
             Sign out
           </button>
+          {logoutError && <p role="alert" className="mt-2 text-sm text-red-700">{logoutError}</p>}
         </section>
       </main>
     );

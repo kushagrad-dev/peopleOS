@@ -27,4 +27,4 @@ Initial planned model: shared PostgreSQL tables with a `tenant_id` column, tenan
 - Human confirmation for payroll release and high-impact changes.
 
 ## Current code
-The initial API scaffold contains a NestJS application and `/api/health` endpoint. Database integration, auth, and tenant context are not yet implemented.
+The API includes PostgreSQL/Prisma, authentication, tenants, employees, departments and leave workflows. Business queries use authenticated tenant context. The Phase 1 hardening branch adds short-lived access tokens, database-backed refresh sessions, cookie-based restoration, origin checks and single-process request limiting. The RLS migration enables and forces tenant policies on all seven tenant-owned tables. Business operations execute with transaction-local tenant context, and token bootstrap lookups have SELECT-only hash policies. Production requires a non-owner, non-bypass runtime role; migrations use a separate privileged connection. Database policies protect against omitted tenant filters, not arbitrary SQL execution by the trusted application role. PostgreSQL integration and browser verification are required before release.

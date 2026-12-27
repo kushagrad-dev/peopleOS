@@ -16,12 +16,11 @@ export class HealthController {
 
   @Get('database')
   async checkDatabase() {
-    const tenantCount = await this.prisma.tenant.count();
+    await this.prisma.$queryRaw`SELECT 1`;
 
     return {
       status: 'connected',
       message: 'PeopleOS database query successful',
-      totalCompanies: tenantCount,
     };
   }
 }

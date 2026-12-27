@@ -25,6 +25,7 @@ describe('LeavesController', () => {
   };
 
   const prismaMock = {
+    inTenant: jest.fn(),
     employee: {
       findFirst: jest.fn(),
     },
@@ -38,6 +39,7 @@ describe('LeavesController', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    prismaMock.inTenant.mockImplementation((_tenant, action) => action(prismaMock));
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [LeavesController],

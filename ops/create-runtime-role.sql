@@ -1,0 +1,7 @@
+-- Run once as the database administrator after migrations. Set a unique password
+-- separately with psql's \password peopleos_runtime, or via your secret manager.
+CREATE ROLE peopleos_runtime LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+GRANT USAGE ON SCHEMA public TO peopleos_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+  "Tenant", "User", "Department", "Employee", "Invitation", "LeaveRequest", "AuthSession"
+  TO peopleos_runtime;

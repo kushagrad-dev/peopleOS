@@ -489,3 +489,38 @@ Verified workspace creation, owner and invited employee sign-in, department and 
 Added a refresh action to My leave requests. After an owner approved a pending request, refreshing the employee list updated its status and overview count. Frontend production build passed.
 
 Remaining: invitation delivery needs a production mechanism. Attendance, AI HR and billing still need backend contracts and interfaces. Browser reload currently clears the in-memory session.
+
+
+## Phase 1 — Auth and tenant hardening (27 December 2026)
+
+Added hashed database-backed sessions with 15-minute access tokens, seven-day absolute refresh expiry, atomic refresh-token rotation and revocation. JWT validation now requires a live session and the current active user and role. Refresh cookies use HttpOnly, SameSite=Lax and Secure in production. The frontend restores authentication through the refresh endpoint and stores access tokens only in memory. Logout revokes the matching session. Configured explicit frontend origins, origin validation for cookie operations, and a bounded single-process IP rate limiter for login, registration, refresh and workspace creation. Added tests for session rotation, replay, expiration, revocation, current roles and throttling, and a dedicated two-tenant live API test.
+
+**Validation:** GitHub Actions [run 52059214760](https://github.com/kushagrad-dev/peopleOS/actions/runs/52059214760) passed on commit `470f300`: Prisma validation/generation, all four migrations on disposable PostgreSQL 16, 8 Jest suites / 39 tests, backend build, the real API integration test (tenant isolation, invitations, RBAC, refresh rotation, revocation), and frontend build. The first run exposed the ESM ConfigService/Jest compatibility issue; isolated the dependency in the unit test and reran successfully. Browser reload and multi-tab behavior still require manual or browser automation. npm reported 7 existing backend dependency vulnerabilities (3 moderate, 4 high); review before production. Existing sessions and previously issued JWTs without a session ID will require re-login after migration. RLS, distributed rate limiting, cross-tab/browser session race testing, cleanup of expired session rows and production deployment remain pending. Invitation email delivery and account recovery remain separate work.
+
+Run only against an isolated local PostgreSQL database with test in its name:
+```bash
+npm ci
+npx prisma generate
+npm run build
+npm test -- --runInBand
+# Set PEOPLEOS_TEST_DATABASE_URL to a fresh local synthetic test database first.
+DATABASE_URL="$PEOPLEOS_TEST_DATABASE_URL" npx prisma migrate deploy
+npm run test:integration
+cd frontend && npm ci && npm run build
+```
+
+Migration is additive. Do not run the integration suite against real HR records. In production, configure HTTPS FRONTEND_ORIGINS, a unique high-entropy JWT_SECRET, same-site frontend/API deployment and proxy-aware distributed throttling. A new login is required after upgrading from legacy tokens. RLS is deliberately not activated on the shared schema until every workflow has a tested tenant-scoped database transaction and non-owner runtime role.
+
+
+## Phase 1 browser regression — 27 December 2026
+Added automated Chromium testing for live sign-in, reload, simultaneous tab restoration, HttpOnly cookie behavior, isolated browser contexts and cross-tab sign-out. Web Locks serialize refresh cookie changes in supporting browsers, and BroadcastChannel clears other tabs after explicit login/logout. Auth tokens remain in memory. The test uses synthetic records and disposable PostgreSQL. CI execution pending for this commit; browsers without Web Locks/BroadcastChannel still need compatibility testing.
+
+
+## Phase 1 database isolation — 27 December 2026
+Implemented forced RLS on Tenant, User, Department, Employee, Invitation, LeaveRequest and AuthSession. Scoped application operations use Prisma interactive transactions with bound transaction-local settings; login/onboarding/refresh bootstrap selects are narrowly scoped, and mutation requires tenant context. The public database health endpoint now runs SELECT 1 instead of enumerating companies. Production startup rejects superuser, RLS bypass and table-owner roles. CI provisions an isolated least-privilege role and asserts direct unscoped reads are empty, cross-tenant writes fail, token bootstrap scope is read-only and context does not persist outside a transaction.
+
+Deployment: apply migrations using a separate migration-owner connection, provision runtime role with ops/create-runtime-role.sql and an independently assigned password, configure DATABASE_URL to the runtime role, and configure the frontend origins. Do not apply production migrations without backup and staging verification. Local development using a database superuser may bypass RLS, so use the restricted role to exercise the policies. Browser and RLS CI results pending for this milestone.
+
+
+### Phase 1 acceptance — 27 December 2026
+GitHub Actions [run 52061011047](https://github.com/kushagrad-dev/peopleOS/actions/runs/52061011047) passed on `a042d12`: Prisma validation and migrations, restricted database role provisioning, 8 Jest suites / 39 tests, backend build, real PostgreSQL API and RLS integration, frontend build, and live Chromium regression. Phase 1 development acceptance is satisfied. Chromium was tested; Firefox, Safari and browsers without Web Locks/BroadcastChannel are not verified. Distributed throttling, dependency vulnerability remediation, expired session cleanup, account recovery, email delivery, staging and production operations remain follow-up work.

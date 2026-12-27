@@ -33,10 +33,13 @@ describe('AuthService', () => {
       create: jest.fn(),
       findUnique: jest.fn(),
     },
-    $transaction: jest.fn(),
+    authSession: { create: jest.fn(), findUnique: jest.fn(), updateMany: jest.fn() },
+    inTenant: jest.fn(),
+    byInvitation: jest.fn(),
+    bySession: jest.fn(),
   };
 
-  const jwtMock = { sign: jest.fn() };
+  const jwtMock = { signAsync: jest.fn() };
 
   beforeEach(async () => {
     jest.resetAllMocks();
@@ -45,9 +48,14 @@ describe('AuthService', () => {
     txMock.employee.updateMany.mockResolvedValue({ count: 1 });
     txMock.employee.create.mockResolvedValue({ id: 'employee-1' });
 
-    prismaMock.$transaction.mockImplementation(
-      (callback: (tx: typeof txMock) => unknown) => callback(txMock),
-    );
+    prismaMock.inTenant.mockImplementation((_tenant, callback) => callback({
+      ...txMock,
+      user: { ...prismaMock.user, ...txMock.user },
+      invitation: { ...prismaMock.invitation, ...txMock.invitation },
+      authSession: prismaMock.authSession,
+    }));
+    prismaMock.byInvitation.mockImplementation((_hash, callback) => callback(prismaMock));
+    prismaMock.bySession.mockImplementation((_hash, callback) => callback(prismaMock));
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -264,6 +272,62 @@ describe('AuthService', () => {
 
       expect(txMock.user.create).not.toHaveBeenCalled();
       expect(txMock.employee.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('sessions', () => {
+    const user = {
+      id: 'user-1', tenantId: 'tenant-1', email: 'employee@example.com',
+      fullName: 'Test Employee', role: Role.EMPLOYEE, status: UserStatus.ACTIVE,
+    };
+    const token = 'a'.repeat(64);
+    const session = {
+      id: 'session-1', tenantId: user.tenantId, userId: user.id,
+      user, expiresAt: new Date(Date.now() + 60000), revokedAt: null,
+    };
+
+    it('rotates a refresh token using a conditional tenant-scoped update', async () => {
+      prismaMock.authSession.findUnique.mockResolvedValue(session);
+      prismaMock.authSession.updateMany.mockResolvedValue({ count: 1 });
+      jwtMock.signAsync.mockResolvedValue('access-token');
+      const result = await service.refresh(token);
+      expect(result.refreshToken).not.toBe(token);
+      expect(result.response.accessToken).toBe('access-token');
+      expect(prismaMock.authSession.updateMany).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          id: session.id, tenantId: user.tenantId, userId: user.id,
+          tokenHash: createHash('sha256').update(token).digest('hex'), revokedAt: null,
+        }),
+        data: { tokenHash: createHash('sha256').update(result.refreshToken).digest('hex') },
+      });
+      expect(jwtMock.signAsync).toHaveBeenCalledWith(expect.objectContaining({ sid: session.id }));
+    });
+
+    it('rejects a concurrent refresh after the token was consumed', async () => {
+      prismaMock.authSession.findUnique.mockResolvedValue(session);
+      prismaMock.authSession.updateMany.mockResolvedValue({ count: 0 });
+      await expect(service.refresh(token)).rejects.toThrow('Session expired');
+    });
+
+    it('rejects expired, revoked and suspended sessions', async () => {
+      for (const invalid of [
+        { ...session, expiresAt: new Date(0) },
+        { ...session, revokedAt: new Date() },
+        { ...session, user: { ...user, status: UserStatus.SUSPENDED } },
+      ]) {
+        prismaMock.authSession.findUnique.mockResolvedValue(invalid);
+        await expect(service.refresh(token)).rejects.toThrow('Session expired');
+      }
+      expect(prismaMock.authSession.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('revokes the session matching the hashed refresh token on logout', async () => {
+      prismaMock.authSession.findUnique.mockResolvedValue(session);
+      await service.logout(token);
+      expect(prismaMock.authSession.updateMany).toHaveBeenCalledWith({
+        where: { tokenHash: createHash('sha256').update(token).digest('hex'), tenantId: session.tenantId, revokedAt: null },
+        data: { revokedAt: expect.any(Date) },
+      });
     });
   });
 

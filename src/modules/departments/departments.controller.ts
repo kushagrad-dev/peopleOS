@@ -38,30 +38,32 @@ export class DepartmentsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() body: CreateDepartmentDto,
   ) {
-    try {
-      const department = await this.prisma.department.create({
-        data: {
-          tenantId: user.tenantId,
-          name: body.name,
-        },
-      });
+    return this.prisma.inTenant(user.tenantId, async (tx) => {
+      try {
+        const department = await tx.department.create({
+          data: {
+            tenantId: user.tenantId,
+            name: body.name,
+          },
+        });
 
-      return {
-        message: 'Department created successfully',
-        department,
-      };
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        throw new ConflictException(
-          'Department already exists in this company',
-        );
+        return {
+          message: 'Department created successfully',
+          department,
+        };
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002'
+        ) {
+          throw new ConflictException(
+            'Department already exists in this company',
+          );
+        }
+
+        throw error;
       }
-
-      throw error;
-    }
+    });
   }
 
   // GET ALL DEPARTMENTS OF AUTHENTICATED TENANT
@@ -69,20 +71,22 @@ export class DepartmentsController {
   async getDepartments(
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const departments = await this.prisma.department.findMany({
-      where: {
-        tenantId: user.tenantId,
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    });
+    return this.prisma.inTenant(user.tenantId, async (tx) => {
+      const departments = await tx.department.findMany({
+        where: {
+          tenantId: user.tenantId,
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+      });
 
-    return {
-      message: 'Departments retrieved successfully',
-      totalDepartments: departments.length,
-      departments,
-    };
+      return {
+        message: 'Departments retrieved successfully',
+        totalDepartments: departments.length,
+        departments,
+      };
+    });
   }
 
   // UPDATE DEPARTMENT
@@ -92,44 +96,46 @@ export class DepartmentsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() body: UpdateDepartmentDto,
   ) {
-    try {
-      const result = await this.prisma.department.updateMany({
-        where: {
-          id,
-          tenantId: user.tenantId,
-        },
-        data: {
-          name: body.name,
-        },
-      });
+    return this.prisma.inTenant(user.tenantId, async (tx) => {
+      try {
+        const result = await tx.department.updateMany({
+          where: {
+            id,
+            tenantId: user.tenantId,
+          },
+          data: {
+            name: body.name,
+          },
+        });
 
-      if (result.count !== 1) {
-        throw new NotFoundException('Department not found');
+        if (result.count !== 1) {
+          throw new NotFoundException('Department not found');
+        }
+
+        const department = await tx.department.findFirst({
+          where: {
+            id,
+            tenantId: user.tenantId,
+          },
+        });
+
+        return {
+          message: 'Department updated successfully',
+          department,
+        };
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002'
+        ) {
+          throw new ConflictException(
+            'Department name already exists in this company',
+          );
+        }
+
+        throw error;
       }
-
-      const department = await this.prisma.department.findFirst({
-        where: {
-          id,
-          tenantId: user.tenantId,
-        },
-      });
-
-      return {
-        message: 'Department updated successfully',
-        department,
-      };
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        throw new ConflictException(
-          'Department name already exists in this company',
-        );
-      }
-
-      throw error;
-    }
+    });
   }
 
   // GET EMPLOYEES IN A DEPARTMENT
@@ -138,32 +144,34 @@ export class DepartmentsController {
     @Param('id') id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const department = await this.prisma.department.findFirst({
-      where: {
-        id,
-        tenantId: user.tenantId,
-      },
-      include: {
-        employees: {
-          where: {
-            tenantId: user.tenantId,
-          },
-          orderBy: {
-            createdAt: 'desc',
+    return this.prisma.inTenant(user.tenantId, async (tx) => {
+      const department = await tx.department.findFirst({
+        where: {
+          id,
+          tenantId: user.tenantId,
+        },
+        include: {
+          employees: {
+            where: {
+              tenantId: user.tenantId,
+            },
+            orderBy: {
+              createdAt: 'desc',
+            },
           },
         },
-      },
+      });
+
+      if (!department) {
+        throw new NotFoundException('Department not found');
+      }
+
+      return {
+        message: 'Department employees retrieved successfully',
+        department,
+        totalEmployees: department.employees.length,
+        employees: department.employees,
+      };
     });
-
-    if (!department) {
-      throw new NotFoundException('Department not found');
-    }
-
-    return {
-      message: 'Department employees retrieved successfully',
-      department,
-      totalEmployees: department.employees.length,
-      employees: department.employees,
-    };
   }
 }

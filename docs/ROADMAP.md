@@ -1,20 +1,26 @@
 # Roadmap
 
-## Phase 0 — Foundation (started)
+## Phase 0 — Foundation
 - [x] Repository scaffold and documentation
 - [x] Product brief and architecture choices
 - [x] NestJS health endpoint skeleton
-- [ ] Install dependencies and verify runtime
+- [x] Install dependencies and verify runtime
 
 ## Phase 1 — Tenant + Auth
-- [ ] Prisma/PostgreSQL setup and first migration
-- [ ] Tenant/company creation
-- [ ] Authentication and role model
-- [ ] Tenant context and isolation tests
+- [x] Prisma/PostgreSQL setup and first migration
+- [x] Tenant/company creation
+- [x] Authentication and role model
+- [x] Tenant context and initial isolation tests (prior manual and unit verification)
+- [x] Refresh sessions, logout and single-process rate limiting (API, unit and live Chromium tests passed)
+- [x] Run the two-tenant PostgreSQL integration suite (GitHub Actions, 27 December 2026)
+- [x] Database-level RLS and least-privilege database role (restricted-role CI passed)
+- [x] Chromium session regression (login, reload, concurrent tabs, cookie privacy and logout)
+
+Phase 1 development acceptance: complete on 27 December 2026; production hardening and cross-browser compatibility remain follow-ups.
 
 ## Phase 2 — Employee Core
-- [ ] Employee CRUD with tenant scoping
-- [ ] Departments/designations
+- [ ] Employee CRUD with tenant scoping (create/read/update/status implemented; archival/delete pending)
+- [x] Departments/designations (job title field)
 - [ ] Audit trail for changes
 
 ## Phase 3 — Leave workflows
@@ -36,6 +42,6 @@
 
 ## Phase 6 — Subscription + product UI
 - [ ] Plan/entitlement model
-- [ ] React dashboard and employee portal
+- [x] React dashboard and employee portal (core workflows; polish and regression testing pending)
 - [ ] Billing provider integration
 - [ ] Docker, CI, deploy, observability

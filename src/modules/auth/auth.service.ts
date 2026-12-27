@@ -17,7 +17,8 @@ import {
 import * as bcrypt from 'bcrypt';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma/prisma.services';
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes, randomUUID } from 'crypto';
+import { SESSION_TTL_MS } from './session.config';
 
 @Injectable()
 export class AuthService {
@@ -74,14 +75,14 @@ export class AuthService {
       );
     }
 
-    const existingUser = await this.prisma.user.findUnique({
+    const existingUser = await this.prisma.inTenant(inviter.tenantId, (tx) => tx.user.findUnique({
       where: {
         tenantId_email: {
           tenantId: inviter.tenantId,
           email: normalizedEmail,
         },
       },
-    });
+    }));
 
     if (existingUser) {
       throw new ConflictException(
@@ -101,7 +102,7 @@ export class AuthService {
       Date.now() + 7 * 24 * 60 * 60 * 1000,
     );
 
-    const invitation = await this.prisma.invitation.create({
+    const invitation = await this.prisma.inTenant(inviter.tenantId, (tx) => tx.invitation.create({
       data: {
         tenantId: inviter.tenantId,
         invitedById: inviter.userId,
@@ -119,7 +120,7 @@ export class AuthService {
         expiresAt: true,
         createdAt: true,
       },
-    });
+    }));
 
     // Return the raw token only once.
     // In production, this should be sent through email.
@@ -144,9 +145,9 @@ export class AuthService {
       );
     }
 
-    if (password.length < 8 || password.length > 72) {
+    if (password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
       throw new BadRequestException(
-        'Password must be between 8 and 72 characters long',
+        'Password must be at least 8 characters and at most 72 UTF-8 bytes',
       );
     }
 
@@ -154,9 +155,9 @@ export class AuthService {
       .update(invitationToken)
       .digest('hex');
 
-    const invitation = await this.prisma.invitation.findUnique({
+    const invitation = await this.prisma.byInvitation(tokenHash, (tx) => tx.invitation.findUnique({
       where: { tokenHash },
-    });
+    }));
 
     if (!invitation) {
       throw new BadRequestException('Invalid invitation token');
@@ -175,11 +176,13 @@ export class AuthService {
     const passwordHash = await bcrypt.hash(password, 12);
 
     try {
-      const user = await this.prisma.$transaction(async (tx) => {
+      const user = await this.prisma.inTenant(invitation.tenantId, async (tx) => {
         // 1. Atomically claim the invitation.
         const claimedInvitation = await tx.invitation.updateMany({
           where: {
             id: invitation.id,
+            tenantId: invitation.tenantId,
+            tokenHash,
             acceptedAt: null,
             expiresAt: {
               gt: new Date(),
@@ -303,16 +306,20 @@ export class AuthService {
       throw new BadRequestException('All fields are required');
     }
 
-    const user = await this.prisma.user.findUnique({
+    const user = await this.prisma.inTenant(tenantId, (tx) => tx.user.findUnique({
       where: {
         tenantId_email: {
           tenantId,
           email: email.trim().toLowerCase(),
         },
       },
-    });
+    }));
 
     if (!user) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
+    if (Buffer.byteLength(password, 'utf8') > 72) {
       throw new UnauthorizedException('Invalid email or password');
     }
 
@@ -325,25 +332,80 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    const payload = {
-      sub: user.id,
-      tenantId: user.tenantId,
-      email: user.email,
-      role: user.role,
-    };
+    const refreshToken = randomBytes(32).toString('hex');
+    const id = randomUUID();
+    const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+    const response = await this.sessionResponse(user, id, 'Login successful');
+    await this.prisma.inTenant(user.tenantId, (tx) => tx.authSession.create({
+      data: {
+        id, tenantId: user.tenantId, userId: user.id,
+        tokenHash: this.hashToken(refreshToken), expiresAt,
+      },
+    }));
+    return { response, refreshToken, expiresAt };
+  }
 
-    const accessToken = await this.jwtService.signAsync(payload);
+  async refresh(token: string | undefined) {
+    if (!token || !/^[a-f0-9]{64}$/.test(token)) {
+      throw new UnauthorizedException('Session expired');
+    }
+    const tokenHash = this.hashToken(token);
+    const match = await this.prisma.bySession(tokenHash, (tx) => tx.authSession.findUnique({
+      where: { tokenHash }, select: { tenantId: true },
+    }));
+    if (!match) throw new UnauthorizedException('Session expired');
+    const session = await this.prisma.inTenant(match.tenantId, (tx) => tx.authSession.findUnique({
+      where: { tokenHash }, include: { user: true },
+    }));
+    if (!session || session.revokedAt || session.expiresAt <= new Date()
+        || session.user.status !== UserStatus.ACTIVE) {
+      throw new UnauthorizedException('Session expired');
+    }
 
+    const refreshToken = randomBytes(32).toString('hex');
+    const response = await this.sessionResponse(session.user, session.id, 'Session refreshed');
+    const result = await this.prisma.inTenant(session.tenantId, (tx) => tx.authSession.updateMany({
+      where: {
+        id: session.id, tenantId: session.tenantId, userId: session.userId,
+        tokenHash, revokedAt: null, expiresAt: { gt: new Date() },
+        user: { status: UserStatus.ACTIVE },
+      },
+      data: { tokenHash: this.hashToken(refreshToken) },
+    }));
+    if (result.count !== 1) throw new UnauthorizedException('Session expired');
+    return { response, refreshToken, expiresAt: session.expiresAt };
+  }
+
+  async logout(token: string | undefined) {
+    if (token && /^[a-f0-9]{64}$/.test(token)) {
+      const tokenHash = this.hashToken(token);
+      const match = await this.prisma.bySession(tokenHash, (tx) => tx.authSession.findUnique({
+        where: { tokenHash }, select: { tenantId: true },
+      }));
+      if (match) await this.prisma.inTenant(match.tenantId, (tx) => tx.authSession.updateMany({
+        where: { tokenHash, tenantId: match.tenantId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }));
+    }
+  }
+
+  private hashToken(token: string) {
+    return createHash('sha256').update(token).digest('hex');
+  }
+
+  private async sessionResponse(
+    user: { id: string; tenantId: string; email: string; fullName: string; role: Role; status: UserStatus },
+    sid: string,
+    message: string,
+  ) {
+    const accessToken = await this.jwtService.signAsync({
+      sub: user.id, tenantId: user.tenantId, email: user.email, role: user.role, sid,
+    });
     return {
-      message: 'Login successful',
-      accessToken,
+      message, accessToken,
       user: {
-        id: user.id,
-        tenantId: user.tenantId,
-        fullName: user.fullName,
-        email: user.email,
-        role: user.role,
-        status: user.status,
+        id: user.id, tenantId: user.tenantId, fullName: user.fullName,
+        email: user.email, role: user.role, status: user.status,
       },
     };
   }
