@@ -13,6 +13,7 @@ type Employee = {
   jobTitle: string | null;
   joiningDate: string | null;
   status: string;
+  archivedAt: string | null;
 };
 type Department = { id: string; name: string };
 type EmployeeForm = {
@@ -40,6 +41,9 @@ export default function EmployeeDirectory({
   onChanged: () => void;
 }) {
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [archived, setArchived] = useState<Employee[]>([]);
+  const [showArchived, setShowArchived] = useState(false);
+  const [archiveError, setArchiveError] = useState('');
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -52,12 +56,14 @@ export default function EmployeeDirectory({
   const [form, setForm] = useState<EmployeeForm>(blankForm);
   async function load() {
     try {
-      const [people, depts] = await Promise.all([
+      const [people, depts, archive] = await Promise.all([
         api.get<{ employees: Employee[] }>("/employees"),
         api.get<{ departments: Department[] }>("/departments"),
+        api.get<{ employees: Employee[] }>("/employees/archived"),
       ]);
       setError("");
       setEmployees(people.data.employees);
+      setArchived(archive.data.employees);
       setDepartments(depts.data.departments);
     } catch {
       setError("Unable to load employees and departments. Please try again.");
@@ -90,7 +96,7 @@ export default function EmployeeDirectory({
   function change(field: keyof EmployeeForm, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
   }
-  const filtered = employees.filter((employee) => {
+  const filtered = (showArchived ? archived : employees).filter((employee) => {
     const term = query.trim().toLowerCase();
     return (
       (!departmentFilter || employee.departmentId === departmentFilter) &&
@@ -138,6 +144,22 @@ export default function EmployeeDirectory({
       setSaving(false);
     }
   }
+  async function changeArchive(employee: Employee) {
+    const action = showArchived ? "restore" : "archive";
+    if (!window.confirm(`${action === "restore" ? "Restore" : "Archive"} ${employee.fullName}? This only changes the employee directory, not account access.`)) return;
+    setSaving(true);
+    setArchiveError("");
+    try {
+      await api.patch(`/employees/${employee.id}/${action}`);
+      setShowForm(false);
+      await load();
+      onChanged();
+    } catch {
+      setArchiveError(`Unable to ${action} employee. Refresh and try again.`);
+    } finally {
+      setSaving(false);
+    }
+  }
   return (
     <section className="mt-10 border-t border-slate-200 pt-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -162,7 +184,7 @@ export default function EmployeeDirectory({
           </button>
           <button
             type="button"
-            onClick={startCreate}
+            onClick={() => { setShowArchived(false); startCreate(); }}
             disabled={saving}
             className="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
           >
@@ -170,6 +192,17 @@ export default function EmployeeDirectory({
           </button>
         </div>
       </div>
+      <div className="mt-4 flex gap-2" aria-label="Employee directory view">
+        {[false, true].map((value) => (
+          <button key={String(value)} type="button" aria-pressed={showArchived === value}
+            disabled={saving} onClick={() => { setShowArchived(value); setShowForm(false); setArchiveError(""); }}
+            className={`rounded-lg border px-3 py-2 text-sm ${showArchived === value ? "border-indigo-600 bg-indigo-50 text-indigo-700" : "border-slate-300"}`}>
+            {value ? "Archived employees" : "Current employees"}
+          </button>
+        ))}
+      </div>
+      {showArchived && <p className="mt-2 text-sm text-slate-500">Restoring a record keeps its exited status until you update it.</p>}
+      {archiveError && <p role="alert" className="mt-2 text-sm text-red-700">{archiveError}</p>}
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-medium text-slate-700">
           Search
@@ -229,14 +262,22 @@ export default function EmployeeDirectory({
                   · {employee.status}
                 </p>
               </div>
-              <button
+              <div className="flex gap-2">
+              {!showArchived && <button
                 type="button"
                 onClick={() => startEdit(employee)}
                 disabled={saving}
                 className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium disabled:opacity-50"
               >
                 Edit
-              </button>
+              </button>}
+              {(showArchived || employee.status === "EXITED") && (
+                <button type="button" disabled={saving} onClick={() => void changeArchive(employee)}
+                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium disabled:opacity-50">
+                  {showArchived ? "Restore" : "Archive"}
+                </button>
+              )}
+              </div>
             </li>
           ))}
         </ul>

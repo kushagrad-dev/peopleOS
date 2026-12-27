@@ -532,3 +532,6 @@ Added append-only tenant-scoped audit events for employee creation, edits and st
 
 ### Phase 2 archive implementation — 27 December 2026
 Audit foundation CI [52061397067](https://github.com/kushagrad-dev/peopleOS/actions/runs/52061397067) passed. Added a reversible archive for EXITED employees: ordinary directories exclude archived records, archived records cannot be edited, and restore retains EXITED status. Records and leave history remain intact; archive is not an account suspension or deletion. New leave requests from exited/archived employees and invitation registration against exited/archived profiles are blocked. Invitation-created/linked employee profiles are now audited. Migration and regression verification pending.
+
+### Phase 2 UI and regression — 27 December 2026
+Added current/archived directory controls, explicit confirmation for archive/restore, and owner/admin read-only audit history. Browser coverage extends real Chromium testing to employee creation, editing, status, archive/restore, department creation, audit history and employee access restrictions. CI pending. Hard deletion is deliberately excluded to preserve historical HR records.
