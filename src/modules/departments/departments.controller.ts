@@ -157,6 +157,7 @@ export class DepartmentsController {
           employees: {
             where: {
               tenantId: user.tenantId,
+              archivedAt: null,
             },
             orderBy: {
               createdAt: 'desc',

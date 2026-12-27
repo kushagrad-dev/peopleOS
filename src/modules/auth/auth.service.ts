@@ -18,6 +18,7 @@ import * as bcrypt from 'bcrypt';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma/prisma.services';
 import { createHash, randomBytes, randomUUID } from 'crypto';
+import { recordAudit } from '../audit/audit-event';
 import { SESSION_TTL_MS } from './session.config';
 
 @Injectable()
@@ -231,7 +232,11 @@ export class AuthService {
           },
         });
 
+        const actor = { tenantId: invitation.tenantId, userId: newUser.id };
         if (existingEmployee) {
+          if (existingEmployee.archivedAt || existingEmployee.status === EmployeeStatus.EXITED) {
+            throw new ConflictException('Restore and reactivate the employee profile before registration');
+          }
           if (existingEmployee.userId) {
             throw new ConflictException(
               'This employee profile is already linked to another account',
@@ -244,6 +249,8 @@ export class AuthService {
               id: existingEmployee.id,
               tenantId: invitation.tenantId,
               userId: null,
+              archivedAt: null,
+              status: { not: EmployeeStatus.EXITED },
             },
             data: {
               userId: newUser.id,
@@ -255,13 +262,14 @@ export class AuthService {
               'Unable to link the employee profile',
             );
           }
+          await recordAudit(tx, actor, 'UPDATED', 'EMPLOYEE', existingEmployee.id, ['userId']);
         } else {
           // 5. Create a profile if one does not exist.
           const employeeCode = `EMP-${randomBytes(4)
             .toString('hex')
             .toUpperCase()}`;
 
-          await tx.employee.create({
+          const employee = await tx.employee.create({
             data: {
               tenantId: invitation.tenantId,
               userId: newUser.id,
@@ -271,6 +279,7 @@ export class AuthService {
               status: EmployeeStatus.ACTIVE,
             },
           });
+          await recordAudit(tx, actor, 'CREATED', 'EMPLOYEE', employee.id);
         }
 
         return newUser;

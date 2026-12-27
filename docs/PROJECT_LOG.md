@@ -528,3 +528,7 @@ GitHub Actions [run 52061011047](https://github.com/kushagrad-dev/peopleOS/actio
 
 ## Phase 2 — Employee and department audit trail — 27 December 2026
 Added append-only tenant-scoped audit events for employee creation, edits and status changes, and department creation and renaming. Audit writes share the business transaction and record actor ID, entity ID, action and changed field names, not sensitive values. The owner/admin-only GET /api/audit endpoint returns the most recent 100 events. Added forced RLS, restricted runtime grants and integration checks for access, tenant isolation and denial of deletion. CI verification pending. Audit UI, archive workflow and remaining Phase 2 regression tests are next.
+
+
+### Phase 2 archive implementation — 27 December 2026
+Audit foundation CI [52061397067](https://github.com/kushagrad-dev/peopleOS/actions/runs/52061397067) passed. Added a reversible archive for EXITED employees: ordinary directories exclude archived records, archived records cannot be edited, and restore retains EXITED status. Records and leave history remain intact; archive is not an account suspension or deletion. New leave requests from exited/archived employees and invitation registration against exited/archived profiles are blocked. Invitation-created/linked employee profiles are now audited. Migration and regression verification pending.

@@ -5,6 +5,7 @@ import {
   Get,
   Patch,
   Param,
+  ParseUUIDPipe,
   Body,
   BadRequestException,
   ConflictException,
@@ -12,7 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
-import { Prisma, Role } from '@prisma/client';
+import { EmployeeStatus, Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.services';
 import { recordAudit } from '../audit/audit-event';
 
@@ -38,7 +39,7 @@ export class EmployeesController {
   @Patch(':id')
   @Roles(Role.OWNER, Role.ADMIN, Role.HR_MANAGER)
   async updateEmployee(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
     @Body() body: UpdateEmployeeDto,
   ) {
@@ -93,6 +94,7 @@ export class EmployeesController {
           where: {
             id,
             tenantId: user.tenantId,
+            archivedAt: null,
           },
           data,
         });
@@ -105,6 +107,7 @@ export class EmployeesController {
           where: {
             id,
             tenantId: user.tenantId,
+            archivedAt: null,
           },
         });
 
@@ -132,7 +135,7 @@ export class EmployeesController {
   @Patch(':id/status')
   @Roles(Role.OWNER, Role.ADMIN, Role.HR_MANAGER)
   async updateEmployeeStatus(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
     @Body() body: UpdateEmployeeStatusDto,
   ) {
@@ -141,6 +144,7 @@ export class EmployeesController {
         where: {
           id,
           tenantId: user.tenantId,
+          archivedAt: null,
         },
         data: {
           status: body.status,
@@ -155,6 +159,7 @@ export class EmployeesController {
         where: {
           id,
           tenantId: user.tenantId,
+          archivedAt: null,
         },
       });
 
@@ -233,6 +238,50 @@ export class EmployeesController {
     });
   }
 
+  @Patch(':id/archive')
+  @Roles(Role.OWNER, Role.ADMIN, Role.HR_MANAGER)
+  archiveEmployee(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.setArchived(id, user, true);
+  }
+
+  @Patch(':id/restore')
+  @Roles(Role.OWNER, Role.ADMIN, Role.HR_MANAGER)
+  restoreEmployee(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.setArchived(id, user, false);
+  }
+
+  private setArchived(id: string, user: AuthenticatedUser, archive: boolean) {
+    return this.prisma.inTenant(user.tenantId, async (tx) => {
+      const where = { id, tenantId: user.tenantId };
+      const result = await tx.employee.updateMany({
+        where: { ...where, archivedAt: archive ? null : { not: null },
+          ...(archive ? { status: EmployeeStatus.EXITED } : {}) },
+        data: { archivedAt: archive ? new Date() : null },
+      });
+      if (result.count !== 1) {
+        const employee = await tx.employee.findFirst({ where, select: { id: true } });
+        if (!employee) throw new NotFoundException('Employee not found');
+        throw new ConflictException(archive
+          ? 'Only unarchived, exited employees can be archived'
+          : 'Employee is not archived');
+      }
+      await recordAudit(tx, user, archive ? 'ARCHIVED' : 'RESTORED', 'EMPLOYEE', id, ['archivedAt']);
+      return { message: archive ? 'Employee archived successfully' : 'Employee restored successfully' };
+    });
+  }
+
+  @Get('archived')
+  @Roles(Role.OWNER, Role.ADMIN, Role.HR_MANAGER)
+  async getArchivedEmployees(@CurrentUser() user: AuthenticatedUser) {
+    const employees = await this.prisma.inTenant(user.tenantId, (tx) =>
+      tx.employee.findMany({
+        where: { tenantId: user.tenantId, archivedAt: { not: null } },
+        orderBy: { archivedAt: 'desc' },
+      }),
+    );
+    return { totalEmployees: employees.length, employees };
+  }
+
   // GET EMPLOYEES FOR AUTHENTICATED TENANT
   @Get()
   @Roles(Role.OWNER, Role.ADMIN, Role.HR_MANAGER)
@@ -243,6 +292,7 @@ export class EmployeesController {
       const employees = await tx.employee.findMany({
         where: {
           tenantId: user.tenantId,
+          archivedAt: null,
         },
         orderBy: {
           createdAt: 'desc',

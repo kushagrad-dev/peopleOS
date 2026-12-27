@@ -102,6 +102,7 @@ model Employee {
   jobTitle      String?
   joiningDate   DateTime?
   status        EmployeeStatus @default(ACTIVE)
+  archivedAt    DateTime?
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -113,6 +114,7 @@ model Employee {
   @@unique([tenantId, workEmail])
   @@index([tenantId, status])
   @@index([tenantId, departmentId])
+  @@index([tenantId, archivedAt])
 }
 
 model Invitation {

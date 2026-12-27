@@ -15,6 +15,7 @@ describe('AuthService', () => {
   let service: AuthService;
 
   const txMock = {
+    auditEvent: { create: jest.fn() },
     invitation: { updateMany: jest.fn() },
     user: { create: jest.fn() },
     employee: {
@@ -215,6 +216,8 @@ describe('AuthService', () => {
           id: 'employee-5',
           tenantId: 'tenant-1',
           userId: null,
+          archivedAt: null,
+          status: { not: EmployeeStatus.EXITED },
         },
         data: { userId: 'user-5' },
       });

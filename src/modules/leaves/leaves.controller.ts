@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 
 import {
+  EmployeeStatus,
   LeaveRequestStatus,
   Role,
 } from '@prisma/client';
@@ -71,6 +72,10 @@ export class LeavesController {
         throw new NotFoundException(
           'Employee profile not found for this account',
         );
+      }
+
+      if (employee.archivedAt || employee.status === EmployeeStatus.EXITED) {
+        throw new ConflictException('Exited or archived employees cannot submit leave');
       }
 
       // Prevent overlapping pending or approved leave requests.

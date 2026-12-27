@@ -3,8 +3,8 @@ import type { AuthenticatedUser } from '../auth/decorators/current-user.decorato
 
 export function recordAudit(
   tx: Prisma.TransactionClient,
-  actor: AuthenticatedUser,
-  action: 'CREATED' | 'UPDATED' | 'STATUS_CHANGED',
+  actor: Pick<AuthenticatedUser, 'tenantId' | 'userId'>,
+  action: 'CREATED' | 'UPDATED' | 'STATUS_CHANGED' | 'ARCHIVED' | 'RESTORED',
   entityType: 'EMPLOYEE' | 'DEPARTMENT',
   entityId: string,
   changedFields: string[] = [],
