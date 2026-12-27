@@ -148,7 +148,6 @@ export class AssistantService {
         leaveType: draft.leaveType, startDate: draft.startDate.toISOString().slice(0, 10),
         endDate: draft.endDate.toISOString().slice(0, 10), reason: draft.reason,
       });
-      await recordAudit(tx, user, 'CREATED', 'LEAVE_REQUEST', result.leave.id);
       return result;
     });
   }

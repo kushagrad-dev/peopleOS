@@ -26,6 +26,11 @@ describe('LeavesController', () => {
 
   const prismaMock = {
     inTenant: jest.fn(),
+    $queryRaw: jest.fn(),
+    leavePolicy: { findMany: jest.fn().mockResolvedValue([]) },
+    user: { findMany: jest.fn().mockResolvedValue([]) },
+    leaveNotification: { create: jest.fn(), createMany: jest.fn() },
+    auditEvent: { create: jest.fn() },
     employee: {
       findFirst: jest.fn(),
     },
@@ -39,6 +44,7 @@ describe('LeavesController', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    prismaMock.leaveRequest.findMany.mockResolvedValue([]);
     prismaMock.inTenant.mockImplementation((_tenant, action) => action(prismaMock));
 
     const module: TestingModule = await Test.createTestingModule({

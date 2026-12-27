@@ -6,6 +6,7 @@ import TeamLeaveRequests from "./TeamLeaveRequests";
 import EmployeeDirectory from "./EmployeeDirectory";
 import AuditLog from "./AuditLog";
 import HrAssistant from "./HrAssistant";
+import { LeaveBalances, LeaveSettings, LeaveNotifications } from "./LeaveWorkflow";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import {
@@ -64,6 +65,7 @@ function App() {
     return () => { active = false; unsubscribe(); };
   }, []);
   const isHR = !!user && ["OWNER", "ADMIN", "HR_MANAGER"].includes(user.role);
+  const canReview = isHR || user?.role === "MANAGER";
   const canAudit = !!user && ["OWNER", "ADMIN"].includes(user.role);
   useEffect(() => {
     if (!user) return;
@@ -75,7 +77,7 @@ function App() {
         const [health, leave, employees, departments] = await Promise.all([
           api.get<{ status: string }>("/health"),
           api.get<{ totalRequests: number; leaves: { status: string }[] }>(
-            isHR ? "/leaves" : "/leaves/my",
+            canReview ? "/leaves" : "/leaves/my",
           ),
           isHR
             ? api.get<{ totalEmployees: number }>("/employees")
@@ -106,7 +108,7 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [user, isHR, overviewVersion]);
+  }, [user, isHR, canReview, overviewVersion]);
 
   async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -195,6 +197,7 @@ function App() {
             >
               Leave
             </a>
+            <a href="#notifications" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Notifications</a>
             {canAudit && <a href="#audit" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Audit history</a>}
             <a href="#assistant" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">HR assistant</a>
           </nav>
@@ -227,11 +230,11 @@ function App() {
                       ]
                     : []),
                   {
-                    label: isHR ? "Pending requests" : "My pending requests",
+                    label: canReview ? "Pending requests" : "My pending requests",
                     value: stats.pendingLeaves,
                   },
                   {
-                    label: isHR ? "Leave requests" : "My leave requests",
+                    label: canReview ? "Leave requests" : "My leave requests",
                     value: stats.totalLeaves,
                   },
                   { label: "API status", value: stats.systemStatus },
@@ -258,15 +261,18 @@ function App() {
             </div>
           )}
           <div id="leave" className="mt-8 space-y-4">
+            <LeaveBalances version={overviewVersion} />
+            {isHR && <LeaveSettings version={overviewVersion} onChanged={() => setOverviewVersion(v => v + 1)} />}
             <MyLeaveRequests key={assistantLeaveVersion}
               onChanged={() => setOverviewVersion((version) => version + 1)}
             />
-            {isHR && (
+            {canReview && (
               <TeamLeaveRequests
                 key={overviewVersion}
                 onChanged={() => setOverviewVersion((version) => version + 1)}
               />
             )}
+            <LeaveNotifications version={overviewVersion} />
           </div>
 
           <HrAssistant role={user.role} onSubmitted={() => { setAssistantLeaveVersion(v => v + 1); setOverviewVersion(v => v + 1); }} />
