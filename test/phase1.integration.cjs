@@ -182,6 +182,66 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     assert.equal((await request('/assistant/ask', { method: 'POST', expected: 201, token: employeeToken,
       body: { question: 'volunteer leave' } })).data.sources.length, 0);
 
+    // Phase 3: yearly allowance, concurrency, direct reports, and notification ownership.
+    const policyBody = { year: 2030, leaveType: 'CASUAL', allowanceDays: 3 };
+    await request('/leaves/policies', { method: 'PATCH', token: employeeToken, expected: 403, body: policyBody });
+    await request('/leaves/policies', { method: 'PATCH', token: a.token, body: policyBody });
+    assert.equal((await request('/leaves/policies?year=2030', { token: b.token })).data.policies.length, 0);
+    assert.equal(await db.leavePolicy.count(), 0);
+    assert.equal(await db.leaveNotification.count(), 0);
+    const balance = async () => (await request('/leaves/balances/my?year=2030', { token: employeeToken })).data.balances.find(row => row.leaveType === 'CASUAL');
+    assert.equal((await balance()).remainingDays, 1);
+    const submit = (startDate) => fetch(base + '/leaves', { method: 'POST', headers: { Authorization: 'Bearer ' + employeeToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ leaveType: 'CASUAL', startDate, endDate: startDate, reason: 'Concurrent synthetic request' }) });
+    const attempts = await Promise.all([submit('2030-02-01'), submit('2030-02-02')]);
+    assert.deepEqual(attempts.map(r => r.status).sort(), [201, 409]);
+    const reserved = (await attempts.find(r => r.status === 201).json()).leave;
+    assert.equal((await balance()).remainingDays, 0);
+    await request('/leaves/' + reserved.id + '/cancel', { method: 'PATCH', token: employeeToken });
+    assert.equal((await balance()).remainingDays, 1);
+    const blockedDraft = (await request('/assistant/drafts', { method: 'POST', expected: 201, token: employeeToken,
+      body: { leaveType: 'CASUAL', startDate: '2030-03-01', endDate: '2030-03-02', reason: 'Over allowance' } })).data.draft;
+    await request('/assistant/drafts/' + blockedDraft.id + '/confirm', { method: 'PATCH', token: employeeToken, expected: 409 });
+    async function managerAccount(name, workspace) {
+      const email = name + '@example.test';
+      const invite = (await request('/auth/invitations', { method: 'POST', expected: 201, token: workspace.token, body: { fullName: name, email, role: 'MANAGER' } })).data;
+      await request('/auth/register', { method: 'POST', expected: 201, body: { invitationToken: invite.invitationToken, password } });
+      const login = (await request('/auth/login', { method: 'POST', expected: 201, body: { tenantId: workspace.tenant, email, password } })).data;
+      return { token: login.accessToken, id: login.user.id };
+    }
+    const manager = await managerAccount('Manager One', a);
+    const unrelated = await managerAccount('Manager Two', a);
+    const foreign = await managerAccount('Foreign Manager', b);
+    const reporting = (await request('/leaves/reporting', { token: a.token })).data;
+    const report = reporting.employees.find(e => e.userId === employee.data.user.id);
+    assert.ok(report);
+    const assignment = '/leaves/reporting/' + report.id;
+    await request(assignment, { method: 'PATCH', token: a.token, body: { managerUserId: foreign.id }, expected: 400 });
+    await request(assignment, { method: 'PATCH', token: b.token, body: { managerUserId: foreign.id }, expected: 404 });
+    await request(assignment, { method: 'PATCH', token: a.token, body: { managerUserId: manager.id } });
+    assert.equal((await request('/leaves', { token: unrelated.token })).data.totalRequests, 0);
+    await request('/leaves/' + confirmed.data.leave.id + '/review', { method: 'PATCH', token: unrelated.token, expected: 404, body: { status: 'APPROVED' } });
+    await request('/leaves/' + confirmed.data.leave.id + '/review', { method: 'PATCH', token: foreign.token, expected: 404, body: { status: 'APPROVED' } });
+    assert.ok((await request('/leaves', { token: manager.token })).data.leaves.some(l => l.id === confirmed.data.leave.id));
+    const direct = (await request('/leaves', { method: 'POST', expected: 201, token: employeeToken, body: { leaveType: 'CASUAL', startDate: '2030-04-01', endDate: '2030-04-01', reason: 'Direct report test' } })).data.leave;
+    const inbox = (await request('/leaves/notifications', { token: manager.token })).data.notifications;
+    const submitted = inbox.find(n => n.leaveId === direct.id && n.event === 'SUBMITTED');
+    assert.ok(submitted);
+    assert.equal(submitted.reason, undefined);
+    await request('/leaves/notifications/' + submitted.id + '/read', { method: 'PATCH', token: unrelated.token, expected: 404 });
+    await request('/leaves/notifications/' + submitted.id + '/read', { method: 'PATCH', token: manager.token });
+    await request('/leaves/' + direct.id + '/review', { method: 'PATCH', token: manager.token, body: { status: 'REJECTED' } });
+    assert.equal((await balance()).remainingDays, 1);
+    await request('/leaves/' + confirmed.data.leave.id + '/review', { method: 'PATCH', token: manager.token, body: { status: 'APPROVED' } });
+    const finalBalance = await balance();
+    assert.equal(finalBalance.approvedDays, 2);
+    assert.equal(finalBalance.pendingDays, 0);
+    assert.equal(finalBalance.remainingDays, 1);
+    const employeeInbox = (await request('/leaves/notifications', { token: employeeToken })).data.notifications;
+    assert.ok(employeeInbox.some(n => n.event === 'APPROVED' && n.leaveId === confirmed.data.leave.id));
+    assert.ok(employeeInbox.some(n => n.event === 'REJECTED' && n.leaveId === direct.id));
+    await request('/leaves/' + direct.id + '/review', { method: 'PATCH', token: manager.token, expected: 409, body: { status: 'APPROVED' } });
+
     await request('/auth/refresh', { method: 'POST', cookie: a.cookie, from: 'https://untrusted.example', expected: 403 });
     const refreshed = await request('/auth/refresh', { method: 'POST', cookie: a.cookie });
     assert.notEqual(refreshed.cookie, a.cookie);

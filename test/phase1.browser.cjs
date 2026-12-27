@@ -140,6 +140,14 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     await guest.getByRole('heading', { name: 'Welcome, Browser Invited' }).waitFor();
     assert.equal(await guest.getByRole('link', { name: 'Audit history' }).count(), 0);
     assert.equal(await guest.getByRole('link', { name: 'People' }).count(), 0);
+    // Configure leave allowance with the real HR UI before submitting a draft.
+    await page.getByLabel('Allowance year').fill('2030');
+    await page.getByLabel('Allowance type').selectOption('CASUAL');
+    await page.getByLabel('Allowance days').fill('3');
+    await page.getByRole('button', { name: 'Save allowance' }).click();
+    await page.getByText('Leave allowance saved.', { exact: true }).waitFor();
+    await guest.getByLabel('Balance year').selectOption('2030');
+    await guest.getByText('3 days left', { exact: true }).waitFor();
     const guestAssistant = guest.locator('#assistant');
     assert.equal(await guestAssistant.getByRole('heading', { name: 'Published policies' }).count(), 0);
     assert.equal(await guestAssistant.getByRole('button', { name: 'Team summary' }).count(), 0);
@@ -155,6 +163,16 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     await guestAssistant.getByText('Leave request submitted for review.', { exact: true }).waitFor();
     await guestAssistant.getByRole('button', { name: 'My leave summary' }).click();
     await guestAssistant.getByText('PENDING', { exact: true }).waitFor();
+    await guest.getByText('1 days left', { exact: true }).waitFor();
+    const team = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Team leave requests', exact: true }) }).last();
+    await team.getByRole('button', { name: 'Refresh', exact: true }).click();
+    const requestCard = team.locator('article').filter({ hasText: 'Browser draft test' });
+    await requestCard.getByRole('button', { name: 'Approve', exact: true }).click();
+    await requestCard.getByText('APPROVED', { exact: true }).waitFor();
+    await guest.getByRole('button', { name: 'Refresh notifications' }).click();
+    const notification = guest.locator('#notifications li').filter({ hasText: 'Leave request approved' });
+    await notification.getByRole('button', { name: 'Mark as read' }).click();
+    await notification.getByText('Read', { exact: true }).waitFor();
     await isolated.close();
     await page.getByRole('button', { name: 'Sign out' }).click();
     await Promise.all([login(page).waitFor(), login(second).waitFor()]);
