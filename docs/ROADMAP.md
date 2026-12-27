@@ -11,9 +11,12 @@
 - [x] Tenant/company creation
 - [x] Authentication and role model
 - [x] Tenant context and initial isolation tests (prior manual and unit verification)
-- [x] Refresh sessions, logout and single-process rate limiting (API and unit tests passed; browser verification pending)
+- [x] Refresh sessions, logout and single-process rate limiting (API, unit and live Chromium tests passed)
 - [x] Run the two-tenant PostgreSQL integration suite (GitHub Actions, 27 December 2026)
-- [ ] Database-level RLS and least-privilege database role (implemented; CI verification pending)
+- [x] Database-level RLS and least-privilege database role (restricted-role CI passed)
+- [x] Chromium session regression (login, reload, concurrent tabs, cookie privacy and logout)
+
+Phase 1 development acceptance: complete on 27 December 2026; production hardening and cross-browser compatibility remain follow-ups.
 
 ## Phase 2 — Employee Core
 - [ ] Employee CRUD with tenant scoping (create/read/update/status implemented; archival/delete pending)
