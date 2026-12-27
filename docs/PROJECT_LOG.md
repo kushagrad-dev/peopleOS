@@ -489,3 +489,24 @@ Verified workspace creation, owner and invited employee sign-in, department and 
 Added a refresh action to My leave requests. After an owner approved a pending request, refreshing the employee list updated its status and overview count. Frontend production build passed.
 
 Remaining: invitation delivery needs a production mechanism. Attendance, AI HR and billing still need backend contracts and interfaces. Browser reload currently clears the in-memory session.
+
+
+## Phase 1 — Auth and tenant hardening (27 December 2026)
+
+Added hashed database-backed sessions with 15-minute access tokens, seven-day absolute refresh expiry, atomic refresh-token rotation and revocation. JWT validation now requires a live session and the current active user and role. Refresh cookies use HttpOnly, SameSite=Lax and Secure in production. The frontend restores authentication through the refresh endpoint and stores access tokens only in memory. Logout revokes the matching session. Configured explicit frontend origins, origin validation for cookie operations, and a bounded single-process IP rate limiter for login, registration, refresh and workspace creation. Added tests for session rotation, replay, expiration, revocation, current roles and throttling, and a dedicated two-tenant live API test.
+
+**Validation:** implementation and test source added; runtime/build results must be confirmed before merging. Existing sessions and previously issued JWTs without a session ID will require re-login after migration. RLS, distributed rate limiting, cross-tab/browser session race testing, cleanup of expired session rows and production deployment remain pending. Invitation email delivery and account recovery remain separate work.
+
+Run only against an isolated local PostgreSQL database with test in its name:
+```bash
+npm ci
+npx prisma generate
+npm run build
+npm test -- --runInBand
+# Set PEOPLEOS_TEST_DATABASE_URL to a fresh local synthetic test database first.
+DATABASE_URL="$PEOPLEOS_TEST_DATABASE_URL" npx prisma migrate deploy
+npm run test:integration
+cd frontend && npm ci && npm run build
+```
+
+Migration is additive. Do not run the integration suite against real HR records. In production, configure HTTPS FRONTEND_ORIGINS, a unique high-entropy JWT_SECRET, same-site frontend/API deployment and proxy-aware distributed throttling. A new login is required after upgrading from legacy tokens. RLS is deliberately not activated on the shared schema until every workflow has a tested tenant-scoped database transaction and non-owner runtime role.

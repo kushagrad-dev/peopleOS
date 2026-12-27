@@ -1,20 +1,23 @@
 # Roadmap
 
-## Phase 0 — Foundation (started)
+## Phase 0 — Foundation
 - [x] Repository scaffold and documentation
 - [x] Product brief and architecture choices
 - [x] NestJS health endpoint skeleton
-- [ ] Install dependencies and verify runtime
+- [x] Install dependencies and verify runtime
 
 ## Phase 1 — Tenant + Auth
-- [ ] Prisma/PostgreSQL setup and first migration
-- [ ] Tenant/company creation
-- [ ] Authentication and role model
-- [ ] Tenant context and isolation tests
+- [x] Prisma/PostgreSQL setup and first migration
+- [x] Tenant/company creation
+- [x] Authentication and role model
+- [x] Tenant context and initial isolation tests (prior manual and unit verification)
+- [ ] Refresh sessions, logout and rate limiting: implemented in Phase 1 hardening, verification pending
+- [ ] Run the two-tenant PostgreSQL integration suite
+- [ ] Database-level RLS and least-privilege database role (not enabled yet)
 
 ## Phase 2 — Employee Core
-- [ ] Employee CRUD with tenant scoping
-- [ ] Departments/designations
+- [ ] Employee CRUD with tenant scoping (create/read/update/status implemented; archival/delete pending)
+- [x] Departments/designations (job title field)
 - [ ] Audit trail for changes
 
 ## Phase 3 — Leave workflows
@@ -36,6 +39,6 @@
 
 ## Phase 6 — Subscription + product UI
 - [ ] Plan/entitlement model
-- [ ] React dashboard and employee portal
+- [x] React dashboard and employee portal (core workflows; polish and regression testing pending)
 - [ ] Billing provider integration
 - [ ] Docker, CI, deploy, observability

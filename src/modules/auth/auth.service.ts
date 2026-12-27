@@ -17,7 +17,8 @@ import {
 import * as bcrypt from 'bcrypt';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma/prisma.services';
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes, randomUUID } from 'crypto';
+import { SESSION_TTL_MS } from './session.config';
 
 @Injectable()
 export class AuthService {
@@ -144,9 +145,9 @@ export class AuthService {
       );
     }
 
-    if (password.length < 8 || password.length > 72) {
+    if (password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
       throw new BadRequestException(
-        'Password must be between 8 and 72 characters long',
+        'Password must be at least 8 characters and at most 72 UTF-8 bytes',
       );
     }
 
@@ -316,6 +317,10 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
+    if (Buffer.byteLength(password, 'utf8') > 72) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
     const passwordMatches = await bcrypt.compare(
       password,
       user.passwordHash,
@@ -325,25 +330,72 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    const payload = {
-      sub: user.id,
-      tenantId: user.tenantId,
-      email: user.email,
-      role: user.role,
-    };
+    const refreshToken = randomBytes(32).toString('hex');
+    const id = randomUUID();
+    const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+    const response = await this.sessionResponse(user, id, 'Login successful');
+    await this.prisma.authSession.create({
+      data: {
+        id, tenantId: user.tenantId, userId: user.id,
+        tokenHash: this.hashToken(refreshToken), expiresAt,
+      },
+    });
+    return { response, refreshToken, expiresAt };
+  }
 
-    const accessToken = await this.jwtService.signAsync(payload);
+  async refresh(token: string | undefined) {
+    if (!token || !/^[a-f0-9]{64}$/.test(token)) {
+      throw new UnauthorizedException('Session expired');
+    }
+    const tokenHash = this.hashToken(token);
+    const session = await this.prisma.authSession.findUnique({
+      where: { tokenHash }, include: { user: true },
+    });
+    if (!session || session.revokedAt || session.expiresAt <= new Date()
+        || session.user.status !== UserStatus.ACTIVE) {
+      throw new UnauthorizedException('Session expired');
+    }
 
+    const refreshToken = randomBytes(32).toString('hex');
+    const response = await this.sessionResponse(session.user, session.id, 'Session refreshed');
+    const result = await this.prisma.authSession.updateMany({
+      where: {
+        id: session.id, tenantId: session.tenantId, userId: session.userId,
+        tokenHash, revokedAt: null, expiresAt: { gt: new Date() },
+        user: { status: UserStatus.ACTIVE },
+      },
+      data: { tokenHash: this.hashToken(refreshToken) },
+    });
+    if (result.count !== 1) throw new UnauthorizedException('Session expired');
+    return { response, refreshToken, expiresAt: session.expiresAt };
+  }
+
+  async logout(token: string | undefined) {
+    if (token && /^[a-f0-9]{64}$/.test(token)) {
+      await this.prisma.authSession.updateMany({
+        where: { tokenHash: this.hashToken(token), revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+  }
+
+  private hashToken(token: string) {
+    return createHash('sha256').update(token).digest('hex');
+  }
+
+  private async sessionResponse(
+    user: { id: string; tenantId: string; email: string; fullName: string; role: Role; status: UserStatus },
+    sid: string,
+    message: string,
+  ) {
+    const accessToken = await this.jwtService.signAsync({
+      sub: user.id, tenantId: user.tenantId, email: user.email, role: user.role, sid,
+    });
     return {
-      message: 'Login successful',
-      accessToken,
+      message, accessToken,
       user: {
-        id: user.id,
-        tenantId: user.tenantId,
-        fullName: user.fullName,
-        email: user.email,
-        role: user.role,
-        status: user.status,
+        id: user.id, tenantId: user.tenantId, fullName: user.fullName,
+        email: user.email, role: user.role, status: user.status,
       },
     };
   }

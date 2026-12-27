@@ -1,0 +1,42 @@
+name: Phase 1 verification
+on:
+  pull_request:
+  push:
+    branches: [phase1-auth-hardening]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: peopleos_test
+          POSTGRES_PASSWORD: local_ci_test_only
+          POSTGRES_DB: peopleos_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U peopleos_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://peopleos_test:local_ci_test_only@localhost:5432/peopleos_test?schema=public
+      PEOPLEOS_TEST_DATABASE_URL: postgresql://peopleos_test:local_ci_test_only@localhost:5432/peopleos_test?schema=public
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx prisma validate && npx prisma generate
+      - run: npx prisma migrate deploy
+      - run: npm test -- --runInBand
+      - run: npm run build
+      - run: npm run test:integration
+      - run: npm ci && npm run build
+        working-directory: frontend
