@@ -1,4 +1,8 @@
-import { ConfigService } from '@nestjs/config';
+import type { ConfigService } from '@nestjs/config';
+
+// Configuration is ESM in the current dependency version. Stub the constructor
+// for this isolated unit test; the real module is exercised by the API test.
+jest.mock('@nestjs/config', () => ({ ConfigService: class {} }));
 import { Role } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.services';
 import { JwtStrategy } from './jwt.strategy';
@@ -6,7 +10,7 @@ import { JwtStrategy } from './jwt.strategy';
 describe('JwtStrategy tenant and session checks', () => {
   const findFirst = jest.fn();
   const strategy = new JwtStrategy(
-    new ConfigService({ JWT_SECRET: 'isolated-unit-test-secret' }),
+    { getOrThrow: () => 'isolated-unit-test-secret' } as unknown as ConfigService,
     { authSession: { findFirst } } as unknown as PrismaService,
   );
   const payload = { sid: 'session-1', sub: 'user-1', tenantId: 'tenant-1', role: 'OWNER', email: 'test@example.com' };
