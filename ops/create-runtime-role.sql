@@ -7,3 +7,4 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   TO peopleos_runtime;
 GRANT SELECT, INSERT ON "AuditEvent" TO peopleos_runtime;
 GRANT SELECT, INSERT, UPDATE ON "PolicyDocument", "AssistantDraft" TO peopleos_runtime;
+GRANT SELECT, INSERT, UPDATE ON "LeavePolicy", "LeaveNotification" TO peopleos_runtime;
