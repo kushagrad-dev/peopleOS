@@ -56,6 +56,7 @@ function App() {
   const [stats, setStats] = useState(initialStats);
   const [dashboardLoading, setDashboardLoading] = useState(false);
   const [dashboardError, setDashboardError] = useState("");
+  const [importVersion, setImportVersion] = useState(0);
   const [overviewVersion, setOverviewVersion] = useState(0);
   const [assistantLeaveVersion, setAssistantLeaveVersion] = useState(0);
   useEffect(() => {
@@ -261,14 +262,14 @@ function App() {
           </div>
           {isHR && (
             <div id="people">
-              <EmployeeDirectory key={overviewVersion}
+              <EmployeeDirectory key={importVersion}
                 onChanged={() => setOverviewVersion((version) => version + 1)}
               />
               <InviteUser role={user.role} />
             </div>
           )}
           <Attendance />
-          <Operations hr={isHR} review={canReview} version={overviewVersion} changed={() => setOverviewVersion(v => v+1)} />
+          <Operations hr={isHR} review={canReview} version={overviewVersion} changed={() => { setImportVersion(v => v+1); setOverviewVersion(v => v+1); }} />
           <div id="leave" className="mt-8 space-y-4">
             <LeaveBalances version={overviewVersion} />
             {isHR && <LeaveSettings version={overviewVersion} onChanged={() => setOverviewVersion(v => v + 1)} />}

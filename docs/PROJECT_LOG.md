@@ -597,3 +597,7 @@ Self-service updates are limited to preferred name and phone. HR manages holiday
 ## 2026-12-29 — feat(dashboard): connect team attendance, profile, holidays, onboarding and CSV/XLSX preview
 
 Added role-specific dashboard sections. Spreadsheet parsing runs locally before an explicit import. Only the first standard worksheet and text values are supported. Verification pending.
+
+## 2026-12-29 — test(phase1): cover shift races, workspace isolation, approvals and employee import
+
+Extended Chromium and API regression tests. Directory refresh now remounts only after a successful import. Awaiting CI.

@@ -244,6 +244,72 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     await billing.getByRole('heading', { name: 'Growth plan active' }).waitFor();
     await page.reload();
     await billing.getByRole('heading', { name: 'Growth plan active' }).waitFor();
+    // Lean phase 1. Use real sessions, PostgreSQL and browser controls.
+    const ops = page.locator('#operations');
+    const ownLogin = async (tenantId, emailAddress) => {
+      const response = await fetch(api + '/auth/login', { method:'POST',
+        headers:{'Content-Type':'application/json'}, body:JSON.stringify({ tenantId, email:emailAddress, password }) });
+      assert.equal(response.status,201);
+      return (await response.json()).accessToken;
+    };
+    const callOps = (token, route, body) => fetch(api + '/' + route, {
+      method: body ? 'POST' : 'GET',
+      headers: { Authorization:'Bearer '+token, 'Content-Type':'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const adminKey = await ownLogin(tenant.id,email);
+    const staffKey = await ownLogin(tenant.id,invitedEmail);
+    const other = await fetch(api + '/tenants', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name:'Isolation', slug:'other-'+id, fullName:'Other Owner', email,password }),
+    });
+    assert.equal(other.status,201);
+    const otherKey = await ownLogin((await other.json()).tenant.id,email);
+    const punches = await Promise.all([1,2].map(()=>callOps(staffKey,'attendance/clock-in',{})));
+    assert.deepEqual(punches.map(x=>x.status).sort(),[201,409]);
+    assert.equal((await callOps(staffKey,'attendance/clock-out',{})).status,201);
+    assert.equal((await (await callOps(otherKey,'attendance/me')).json()).shifts.length,0);
+    assert.equal((await callOps(staffKey,'operations/team?day=2025-01-01')).status,403);
+    const adjustment = { start:'2025-01-01T09:00',end:'2025-01-01T17:30',reason:'Missed both punches' };
+    const proposed = await callOps(staffKey,'operations/corrections',adjustment);
+    assert.equal(proposed.status,201);
+    const decisionPath = 'operations/corrections/'+(await proposed.json()).id;
+    const accept = {status:'Approved'};
+    assert.equal((await callOps(otherKey,decisionPath,accept)).status,403);
+    assert.equal((await callOps(staffKey,decisionPath,accept)).status,403);
+    assert.equal((await callOps(adminKey,decisionPath,accept)).status,201);
+    assert.equal((await callOps(adminKey,decisionPath,accept)).status,409);
+    const report = await (await callOps(adminKey,'operations/team?day=2025-01-01')).json();
+    assert.ok(report.people.some(p=>p.minutes===510));
+    await ops.getByText('My profile',{exact:true}).click();
+    await ops.getByLabel('Preferred name').fill('Sam');
+    await ops.getByRole('button',{name:'Save my profile'}).click();
+    await ops.getByText('Profile saved.',{exact:true}).waitFor();
+    await ops.getByText('Holiday calendar',{exact:true}).click();
+    await ops.getByLabel('Holiday date').fill('2027-01-01');
+    await ops.getByLabel('Holiday name').fill('Company holiday');
+    await ops.getByRole('button',{name:'Add holiday'}).click();
+    await ops.getByText('2027-01-01 · Company holiday',{exact:true}).waitFor();
+    await ops.getByText('Import employees',{exact:true}).click();
+    await ops.getByLabel('Employee file').setInputFiles({
+      name:'people.csv',mimeType:'text/csv',
+      buffer:Buffer.from('employeeCode,fullName,workEmail,jobTitle\r\nCI22,"Taylor, Alex",alex@example.test,Analyst'),
+    });
+    await ops.getByRole('button',{name:'Import 1 records'}).click();
+    await ops.getByText('1 employees imported.',{exact:true}).waitFor();
+    await ops.getByText('Onboarding checklist',{exact:true}).click();
+    const checklist = ops.locator('fieldset').filter({hasText:'CI22'});
+    await checklist.getByRole('checkbox').first().click();
+    await checklist.getByText(/CI22 · 1\/3/).waitFor();
+    const snapshot = await (await callOps(adminKey,'operations/workspace')).json();
+    assert.equal(snapshot.profile.preferredName,'Sam');
+    const isolatedSnapshot = await (await callOps(otherKey,'operations/workspace')).json();
+    assert.equal(isolatedSnapshot.holidays.length,0);
+    assert.ok(!isolatedSnapshot.employees.some(p=>p.employeeCode==='CI22'));
+    const batch = {rows:['CI23','CI22'].map(employeeCode=>({ employeeCode,fullName:'Alex',workEmail:employeeCode+'@example.test' }))};
+    assert.equal((await callOps(staffKey,'operations/import',batch)).status,403);
+    assert.equal((await callOps(adminKey,'operations/import',batch)).status,409);
+    assert.ok(!(await (await callOps(adminKey,'operations/workspace')).json()).employees.some(p=>p.employeeCode==='CI23'));
     await managerContext.close();
     await isolated.close();
     await page.getByRole('button', { name: 'Sign out' }).click();
