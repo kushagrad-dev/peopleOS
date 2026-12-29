@@ -621,3 +621,7 @@ New Phase 2 tables use forced RLS and restricted runtime grants. HR manages empl
 ## 2026-12-29 — feat(offboarding): track equipment, resignation decisions and exit clearance
 
 Unique active asset tags and serialized employee changes. Only the employee submits a resignation. A separate HR reviewer decides. Checklist completion requires handover, access and settlement confirmations and all equipment returned. This does not revoke accounts, transfer funds or change employment status. CI pending.
+
+## 2026-12-29 — feat(records): add printable letters, reminder dashboard and employee workflows
+
+HR can edit and print offer letters, experience letters and internship certificates. Dashboard highlights upcoming dates, overdue probation and pending exits. Linked employees see their own records. Reminders are in-app. No automatic email or signature service. CI pending.

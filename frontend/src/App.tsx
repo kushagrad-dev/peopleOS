@@ -1,3 +1,4 @@
+import Personnel from "./Personnel";
 import Operations from "./Operations";
 import Attendance from "./Attendance";
 import InviteUser from "./InviteUser";
@@ -196,6 +197,7 @@ function App() {
                 People
               </a>
             )}
+            <a href="#personnel" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700">Records</a>
             <a href="#attendance" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Attendance</a>
             <a
               href="#leave"
@@ -269,6 +271,7 @@ function App() {
             </div>
           )}
           <Attendance />
+          <Personnel hr={isHR} version={overviewVersion} />
           <Operations hr={isHR} review={canReview} version={overviewVersion} changed={() => { setImportVersion(v => v+1); setOverviewVersion(v => v+1); }} />
           <div id="leave" className="mt-8 space-y-4">
             <LeaveBalances version={overviewVersion} />
