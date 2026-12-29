@@ -593,3 +593,7 @@ Managers see direct reports. HR sees the workspace. Each approved correction rep
 ## 2026-12-29 — feat(people): add profiles, holiday calendar, onboarding and bulk employee creation
 
 Self-service updates are limited to preferred name and phone. HR manages holidays, onboarding and atomic imports of up to 100 directory records under the subscription seat lock. No account invitations are sent. CI pending.
+
+## 2026-12-29 — feat(dashboard): connect team attendance, profile, holidays, onboarding and CSV/XLSX preview
+
+Added role-specific dashboard sections. Spreadsheet parsing runs locally before an explicit import. Only the first standard worksheet and text values are supported. Verification pending.

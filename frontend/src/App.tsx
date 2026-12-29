@@ -1,3 +1,4 @@
+import Operations from "./Operations";
 import Attendance from "./Attendance";
 import InviteUser from "./InviteUser";
 import CreateWorkspace from "./CreateWorkspace";
@@ -260,13 +261,14 @@ function App() {
           </div>
           {isHR && (
             <div id="people">
-              <EmployeeDirectory
+              <EmployeeDirectory key={overviewVersion}
                 onChanged={() => setOverviewVersion((version) => version + 1)}
               />
               <InviteUser role={user.role} />
             </div>
           )}
           <Attendance />
+          <Operations hr={isHR} review={canReview} version={overviewVersion} changed={() => setOverviewVersion(v => v+1)} />
           <div id="leave" className="mt-8 space-y-4">
             <LeaveBalances version={overviewVersion} />
             {isHR && <LeaveSettings version={overviewVersion} onChanged={() => setOverviewVersion(v => v + 1)} />}
