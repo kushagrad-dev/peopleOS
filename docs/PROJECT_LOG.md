@@ -633,3 +633,7 @@ Extended the isolated PostgreSQL and Chromium suite with cross-tenant and manage
 ## 2026-12-29 — fix(records): align upload limits and refresh reminders at IST midnight
 
 Raised proxy request allowance for multipart overhead while keeping the 2 MiB file limit. Added an explicit close-preview action and refreshed calendar notices at midnight. Tightened date formats and disabled assignment during offboarding. Verification queued.
+
+## 2026-12-29 — docs: close lean Phase 2 after verification [skip ci]
+
+[Verification](https://github.com/kushagrad-dev/peopleOS/actions/runs/52572015071) passed at b56dcad2 on the phase2-employee-management branch. Both verify and docker-smoke succeeded, covering migrations, tests, builds, Chromium and container startup. Phase 2 includes private PDFs, editable printable offer and experience letters and internship certificates, probation/birthday/anniversary reminders, equipment allocation, resignation review and exit checklists. Use Records in the dashboard. Apply migrations and regenerate Prisma before use. Reminders are on-screen only. PDFs are stored in PostgreSQL with size and basic format checks, without malware scanning. HR must handle account revocation and final settlement separately. No merge or deployment.
