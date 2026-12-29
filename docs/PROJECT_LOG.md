@@ -625,3 +625,7 @@ Unique active asset tags and serialized employee changes. Only the employee subm
 ## 2026-12-29 — feat(records): add printable letters, reminder dashboard and employee workflows
 
 HR can edit and print offer letters, experience letters and internship certificates. Dashboard highlights upcoming dates, overdue probation and pending exits. Linked employees see their own records. Reminders are in-app. No automatic email or signature service. CI pending.
+
+## 2026-12-29 — test(personnel): verify private files, print isolation and exit clearance
+
+Extended the isolated PostgreSQL and Chromium suite with cross-tenant and manager download denials, PDF validation and deletion, asset uniqueness, self-service requests, checklist gating, reminders and all three document previews. Awaiting CI.

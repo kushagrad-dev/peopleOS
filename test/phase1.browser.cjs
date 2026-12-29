@@ -328,6 +328,73 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     assert.equal((await callOps(staffKey,'operations/import',batch)).status,403);
     assert.equal((await callOps(adminKey,'operations/import',batch)).status,409);
     assert.ok(!(await (await callOps(adminKey,'operations/workspace')).json()).employees.some(p=>p.employeeCode==='CI23'));
+    // Phase 2: exercise linked employee and HR permissions with disposable data.
+    const personnel = async key => {
+      const response = await callOps(key,'personnel');
+      assert.equal(response.status,200);
+      return response.json();
+    };
+    const staffView = await personnel(staffKey);
+    assert.equal(staffView.people.length,1);
+    const member = staffView.people[0];
+    assert.ok(member.self);
+    const pathFor = 'personnel/'+member.id+'/';
+    const today = staffView.today.slice(0,10);
+    const schedule = {birthday:today.slice(5),probation:today};
+    assert.equal((await callOps(staffKey,pathFor+'dates',schedule)).status,403);
+    assert.equal((await callOps(adminKey,pathFor+'dates',schedule)).status,201);
+    const upload = async (key,bytes) => {
+      const form = new FormData();
+      form.append('file',new Blob([bytes],{type:'application/pdf'}),'sample.pdf');
+      return fetch(api+'/'+pathFor+'files',{method:'POST',headers:{Authorization:'Bearer '+key},body:form});
+    };
+    const sample = '%PDF-1.4\n%synthetic\n%%EOF';
+    assert.equal((await upload(staffKey,sample)).status,403);
+    assert.equal((await upload(adminKey,'plain text')).status,400);
+    const stored = await upload(adminKey,sample);
+    assert.equal(stored.status,201);
+    const fileRoute=pathFor+'files/'+(await stored.json()).id;
+    assert.equal((await callOps(otherKey,fileRoute)).status,404);
+    assert.equal((await callOps(supervisorKey,fileRoute)).status,404);
+    assert.equal(await (await callOps(staffKey,fileRoute)).text(),sample);
+    const assetInfo={tag:'LT-900',label:'Laptop'};
+    const equipment=await callOps(adminKey,pathFor+'assets',assetInfo);
+    assert.equal(equipment.status,201);
+    const equipmentId=(await equipment.json()).id;
+    assert.equal((await callOps(adminKey,pathFor+'assets',assetInfo)).status,409);
+    const exitRequest=await callOps(staffKey,pathFor+'resign',{lastDay:'2099-02-01',note:'Synthetic'});
+    assert.equal(exitRequest.status,201);
+    const exitRoute=pathFor+'exits/'+(await exitRequest.json()).id+'/';
+    assert.equal((await callOps(staffKey,exitRoute+'review',{state:'Accepted'})).status,403);
+    assert.equal((await callOps(adminKey,exitRoute+'review',{state:'Accepted'})).status,201);
+    for(const task of ['access','settlement','handover'])
+      assert.equal((await callOps(adminKey,exitRoute+'task',{task,done:true})).status,201);
+    assert.equal((await callOps(adminKey,exitRoute+'complete',{})).status,409);
+    assert.equal((await callOps(adminKey,pathFor+'assets/'+equipmentId+'/return',{})).status,201);
+    assert.equal((await callOps(adminKey,exitRoute+'complete',{})).status,201);
+    assert.equal((await personnel(staffKey)).people[0].exits[0].state,'Completed');
+    const records=page.locator('#personnel');
+    await records.getByText('Refresh records',{exact:true}).click();
+    await records.getByText(/Birthday · Browser Invited/).click();
+    await records.getByText(/Probation review · Browser Invited/).waitFor();
+    await records.getByText('Letters and certificates',{exact:true}).click();
+    for(const kind of ['Offer letter','Experience letter','Internship certificate']) {
+      await records.getByLabel('Document type').selectOption({label:kind});
+      await records.getByLabel('Position',{exact:true}).fill('Analyst');
+      await records.getByLabel('Start date',{exact:true}).fill('2024-01-01');
+      if(kind==='Offer letter') await records.getByLabel('Compensation and terms').fill('Example terms');
+      else await records.getByLabel('End date',{exact:true}).fill('2025-01-01');
+      await records.getByLabel('Authorised signatory').fill('Example HR');
+      await records.getByText('Generate preview',{exact:true}).click();
+      await records.getByRole('heading',{name:kind,exact:true}).waitFor();
+      assert.ok((await page.locator('#personnel-print').textContent()).includes('Browser Invited'));
+    }
+    await page.emulateMedia({media:'print'});
+    assert.equal(await records.isVisible(),false);
+    assert.ok(await page.locator('#personnel-print').isVisible());
+    await page.emulateMedia({media:'screen'});
+    assert.equal((await fetch(api+'/'+fileRoute,{method:'DELETE',headers:{Authorization:'Bearer '+adminKey}})).status,200);
+    assert.equal((await callOps(staffKey,fileRoute)).status,404);
     await managerContext.close();
     await isolated.close();
     await page.getByRole('button', { name: 'Sign out' }).click();
