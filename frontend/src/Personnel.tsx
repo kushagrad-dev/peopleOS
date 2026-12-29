@@ -44,10 +44,12 @@ export default function Personnel({hr,version}:{hr:boolean;version:number}) {
   const [message,notify]=useState("");
   useEffect(()=>{
     let active=true;
+    const now = Date.now();
+    const midnight = window.setTimeout(()=>refresh(v=>v+1),86400000-((now+19800000)%86400000)+1000);
     api.get<Directory>("/personnel").then(r=>{
       if(active) setData(r.data);
     }).catch(()=>{if(active) notify("Unable to load personnel records.");});
-    return ()=>{active=false;};
+    return ()=>{active=false;window.clearTimeout(midnight);};
   },[revision,version]);
   const p=data?.people.find(x=>x.id===selected) ?? data?.people.find(x=>x.self) ?? data?.people[0];
   const base="/personnel/"+p?.id+"/";
@@ -94,10 +96,10 @@ export default function Personnel({hr,version}:{hr:boolean;version:number}) {
     <div className={panel}>
       <h3 className={heading}>Reminders · next 30 days</h3>
       {!reminders.length && <p>No upcoming dates.</p>}
-      {reminders.map(r=><button key={r.id+r.event} className="block text-left text-indigo-700" onClick={()=>select(r.id)}>
+      {reminders.map(r=><button disabled={busy} key={r.id+r.event} className="block text-left text-indigo-700" onClick={()=>select(r.id)}>
         {r.day<today?"Overdue · ":""}{display(r.day)} · {r.event} · {r.name}
       </button>)}
-      {hr && pending.map(x=><button key={x.id} className="block text-amber-800" onClick={()=>select(x.id)}>Resignation pending · {x.fullName}</button>)}
+      {hr && pending.map(x=><button disabled={busy} key={x.id} className="block text-amber-800" onClick={()=>select(x.id)}>Resignation pending · {x.fullName}</button>)}
     </div>
     {data && !p && <p>No linked employee record.</p>}
     {data && p && <>
@@ -129,7 +131,7 @@ export default function Personnel({hr,version}:{hr:boolean;version:number}) {
         {hr && <Letters company={data.company} name={p.fullName} job={p.jobTitle||""} joining={short(p.joiningDate||"")} today={today}/>}
         <details className={panel}>
           <summary className={heading+" cursor-pointer"}>Equipment · {open} assigned</summary>
-          {hr && !inactive && <form onSubmit={submit("assets","Asset assigned.")} className="grid items-end gap-3 sm:grid-cols-3">
+          {hr && !inactive && !p.exits.some(x=>["Accepted","Completed"].includes(x.state)) && <form onSubmit={submit("assets","Asset assigned.")} className="grid items-end gap-3 sm:grid-cols-3">
             <label>Asset tag<input required name="tag" maxLength={40} className={field}/></label>
             <label>Item name<input required name="label" maxLength={100} className={field}/></label>
             <button disabled={busy} className={primary}>Assign asset</button>

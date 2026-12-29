@@ -19,7 +19,7 @@ export default function Letters({company,name,job,joining,today}:Props) {
     const form = new FormData(e.currentTarget);
     const value = (key:string)=>String(form.get(key)||"").trim();
     const role=value("position"), start=value("from"), end=value("until"), signer=value("signer");
-    if(!role || !signer || (offer && !value("terms"))) return;
+    if(!role || !signer || (offer && !value("terms"))) { window.alert("Complete all fields before generating."); return; }
     if(!offer && end<start) { setDraft(""); window.alert("End date must follow the start date."); return; }
     const period = offer ? "" : "from "+display(start)+" to "+display(end);
     const text = offer
@@ -50,6 +50,7 @@ export default function Letters({company,name,job,joining,today}:Props) {
     {draft && <>
       <label>Review and edit before printing<textarea className={field} rows={8} value={draft} onChange={e=>setDraft(e.target.value)}/></label>
       {page}
+      <button className="mr-3 text-indigo-700" onClick={()=>setDraft("")}>Close preview</button>
       <button className={primary} onClick={()=>window.print()}>Print or save as PDF</button>
       {createPortal(<div id="personnel-print" style={{display:"none"}}>
         <style>{"@media print {body > *:not(#personnel-print){display:none!important} #personnel-print{display:block!important} @page{margin:18mm}}"}</style>

@@ -24,7 +24,7 @@ class Asset {
   @IsString() @Length(1,100) label!: string;
 }
 class RequestExit {
-  @IsString() lastDay!: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) lastDay!: string;
   @IsString() @Length(0,500) note!: string;
 }
 class Decision { @IsIn(['Accepted','Declined']) state!: string; }
@@ -34,7 +34,7 @@ class Task {
 }
 class Dates {
   @Matches(/^(?:\d\d-\d\d)?$/) birthday!: string;
-  @IsString() probation!: string;
+  @Matches(/^(?:\d{4}-\d{2}-\d{2})?$/) probation!: string;
 }
 @Controller('personnel')
 @UseGuards(JwtAuthGuard)

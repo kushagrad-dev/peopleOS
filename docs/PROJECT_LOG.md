@@ -629,3 +629,7 @@ HR can edit and print offer letters, experience letters and internship certifica
 ## 2026-12-29 — test(personnel): verify private files, print isolation and exit clearance
 
 Extended the isolated PostgreSQL and Chromium suite with cross-tenant and manager download denials, PDF validation and deletion, asset uniqueness, self-service requests, checklist gating, reminders and all three document previews. Awaiting CI.
+
+## 2026-12-29 — fix(records): align upload limits and refresh reminders at IST midnight
+
+Raised proxy request allowance for multipart overhead while keeping the 2 MiB file limit. Added an explicit close-preview action and refreshed calendar notices at midnight. Tightened date formats and disabled assignment during offboarding. Verification queued.
