@@ -585,3 +585,7 @@ Added dashboard navigation, clock controls, status refresh and seven recent shif
 CI caught a misplaced Prisma inverse relation. Moved shifts to User to match the composite tenant/user foreign key. No SQL change. Re-run required.
 
 [Verification run 57](https://github.com/kushagrad-dev/peopleOS/actions/runs/52562649558) passed at 2089d7c, including Prisma validation, migrations, tests, builds, browser suite and Docker smoke checks. Dedicated attendance browser, concurrency and tenant isolation cases still pending.
+
+## 2026-12-29 — feat(attendance): review corrections and view daily team hours
+
+Managers see direct reports. HR sees the workspace. Each approved correction replaces the shift on its IST start date, including missing punches. No self-approval. Added scoped tables and fields for the lean roadmap. CI pending.

@@ -68,6 +68,8 @@ model Tenant {
 }
 
 model User {
+  preferredName String @default("")
+  contactPhone String @default("")
   shifts AttendanceShift[]
   id              String         @id @default(uuid()) @db.Uuid
   tenantId        String         @db.Uuid
@@ -106,6 +108,9 @@ model Department {
 }
 
 model Employee {
+  orientation Boolean @default(false)
+  equipment Boolean @default(false)
+  paperwork Boolean @default(false)
   id            String         @id @default(uuid()) @db.Uuid
   tenantId      String         @db.Uuid
   userId        String?        @unique @db.Uuid
@@ -364,4 +369,26 @@ model AttendanceShift {
   user User @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
 
   @@id([tenantId, userId, day])
+}
+
+model Correction {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @db.Uuid
+  userId String @db.Uuid
+  day DateTime @db.Date
+  start DateTime @db.Timestamptz(3)
+  end DateTime @db.Timestamptz(3)
+  reason String
+  status String @default("Pending")
+  reviewer String? @db.Uuid
+  created DateTime @default(now())
+  reviewed DateTime?
+  @@index([tenantId, userId, day])
+}
+
+model Holiday {
+  tenantId String @db.Uuid
+  day DateTime @db.Date
+  name String
+  @@id([tenantId, day])
 }

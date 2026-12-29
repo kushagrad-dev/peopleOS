@@ -13,4 +13,6 @@ GRANT SELECT, INSERT, DELETE ON "PayrollItem" TO peopleos_runtime;
 GRANT SELECT, INSERT, UPDATE ON "Subscription" TO peopleos_runtime;
 GRANT SELECT, INSERT ON "BillingEvent" TO peopleos_runtime;
 
-GRANT SELECT, INSERT, UPDATE ("endedAt") ON "AttendanceShift" TO peopleos_runtime;
+GRANT SELECT, INSERT, UPDATE ON "Correction" TO peopleos_runtime;
+GRANT SELECT, INSERT, DELETE ON "Holiday" TO peopleos_runtime;
+GRANT UPDATE ("startedAt") ON "AttendanceShift" TO peopleos_runtime;

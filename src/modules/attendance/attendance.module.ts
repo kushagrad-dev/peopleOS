@@ -1,3 +1,4 @@
+import { OperationsController } from './operations.controller';
 import { ConflictException, Controller, Get, Header, Module, Post, UseGuards } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaModule } from '../../prisma/prisma.module';
@@ -54,5 +55,5 @@ export class AttendanceController {
   }
 }
 
-@Module({ imports: [PrismaModule, AuthModule], controllers: [AttendanceController] })
+@Module({ imports: [PrismaModule, AuthModule], controllers: [AttendanceController, OperationsController] })
 export class AttendanceModule {}
