@@ -392,3 +392,46 @@ model Holiday {
   name String
   @@id([tenantId, day])
 }
+
+model PersonnelDate {
+  tenantId String @db.Uuid
+  employeeId String @db.Uuid
+  birthday String?
+  probation DateTime? @db.Date
+  @@id([tenantId,employeeId])
+}
+
+model StaffFile {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @db.Uuid
+  employeeId String @db.Uuid
+  name String
+  content Bytes
+  created DateTime @default(now())
+  @@index([tenantId,employeeId])
+}
+
+model Equipment {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @db.Uuid
+  employeeId String @db.Uuid
+  tag String
+  label String
+  issued DateTime @default(now())
+  returned DateTime?
+  @@index([tenantId,employeeId])
+}
+
+model Departure {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @db.Uuid
+  employeeId String @db.Uuid
+  lastDay DateTime @db.Date
+  note String
+  state String @default("Pending")
+  created DateTime @default(now())
+  handover Boolean @default(false)
+  access Boolean @default(false)
+  settlement Boolean @default(false)
+  @@index([tenantId,employeeId])
+}

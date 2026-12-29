@@ -1,3 +1,4 @@
+import { PersonnelModule } from './modules/personnel/personnel.module';
 import { AttendanceModule } from './modules/attendance/attendance.module';
 
 import { Module } from '@nestjs/common';
@@ -31,6 +32,7 @@ import { AuthModule } from './modules/auth/auth.module';
     PayrollModule,
     BillingModule,
     AttendanceModule,
+    PersonnelModule,
   ],
 })
 export class AppModule {}

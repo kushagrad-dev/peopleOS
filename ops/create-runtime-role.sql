@@ -16,3 +16,6 @@ GRANT SELECT, INSERT ON "BillingEvent" TO peopleos_runtime;
 GRANT SELECT, INSERT, UPDATE ON "Correction" TO peopleos_runtime;
 GRANT SELECT, INSERT, DELETE ON "Holiday" TO peopleos_runtime;
 GRANT SELECT, INSERT, UPDATE ("startedAt", "endedAt") ON "AttendanceShift" TO peopleos_runtime;
+
+GRANT SELECT, INSERT, UPDATE ON "PersonnelDate","Equipment","Departure" TO peopleos_runtime;
+GRANT SELECT, INSERT, DELETE ON "StaffFile" TO peopleos_runtime;
