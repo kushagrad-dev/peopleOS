@@ -57,6 +57,7 @@ model Tenant {
   auditEvents   AuditEvent[]
   policyDocuments PolicyDocument[]
   assistantDrafts AssistantDraft[]
+  shifts AttendanceShift[]
   assistantAiEnabled Boolean @default(false)
   leavePolicies LeavePolicy[]
   notifications LeaveNotification[]
@@ -352,4 +353,15 @@ model BillingEvent {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   @@unique([tenantId, eventId])
   @@index([tenantId, createdAt])
+}
+
+model AttendanceShift {
+  tenantId String @db.Uuid
+  userId String @db.Uuid
+  day DateTime @db.Date
+  startedAt DateTime @db.Timestamptz(3)
+  endedAt DateTime? @db.Timestamptz(3)
+  user User @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, userId, day])
 }
