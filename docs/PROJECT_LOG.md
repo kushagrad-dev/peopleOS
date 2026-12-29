@@ -589,3 +589,7 @@ CI caught a misplaced Prisma inverse relation. Moved shifts to User to match the
 ## 2026-12-29 — feat(attendance): review corrections and view daily team hours
 
 Managers see direct reports. HR sees the workspace. Each approved correction replaces the shift on its IST start date, including missing punches. No self-approval. Added scoped tables and fields for the lean roadmap. CI pending.
+
+## 2026-12-29 — feat(people): add profiles, holiday calendar, onboarding and bulk employee creation
+
+Self-service updates are limited to preferred name and phone. HR manages holidays, onboarding and atomic imports of up to 100 directory records under the subscription seat lock. No account invitations are sent. CI pending.
