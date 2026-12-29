@@ -605,3 +605,7 @@ Extended Chromium and API regression tests. Directory refresh now remounts only 
 ## 2026-12-29 — test(operations): verify Excel preview and direct-report review
 
 Added Excel fixture and manager scope assertions. Kept feedback visible while scrolling and clarified single-record import labels. CI pending.
+
+## 2026-12-29 — fix(attendance): restore restricted role grants for clean installs
+
+Run 63 exposed missing read, insert and checkout grants in fresh database provisioning. Restored them alongside correction access. Existing installs retain their original grants. Retesting against a clean database.
