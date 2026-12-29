@@ -579,3 +579,7 @@ Employees can record a shift and read their last seven shifts without editing a 
 ## 2026-12-29 — Lean roadmap, phase 1 • Attendance dashboard
 
 Added dashboard navigation, clock controls, status refresh and seven recent shifts with elapsed hours. Employees can verify their own times without asking HR. Exercised the TypeScript time helpers in Node 24 for all 1,440 minutes of 31 Dec UTC and an overnight 510-minute example. Full CI and browser checks pending. Corrections and manager reporting remain separate work.
+
+### Attendance validation follow-up
+
+CI caught a misplaced Prisma inverse relation. Moved shifts to User to match the composite tenant/user foreign key. No SQL change. Re-run required.
