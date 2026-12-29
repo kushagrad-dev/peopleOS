@@ -583,3 +583,5 @@ Added dashboard navigation, clock controls, status refresh and seven recent shif
 ### Attendance validation follow-up
 
 CI caught a misplaced Prisma inverse relation. Moved shifts to User to match the composite tenant/user foreign key. No SQL change. Re-run required.
+
+[Verification run 57](https://github.com/kushagrad-dev/peopleOS/actions/runs/52562649558) passed at 2089d7c, including Prisma validation, migrations, tests, builds, browser suite and Docker smoke checks. Dedicated attendance browser, concurrency and tenant isolation cases still pending.
