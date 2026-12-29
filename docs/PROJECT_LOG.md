@@ -609,3 +609,7 @@ Added Excel fixture and manager scope assertions. Kept feedback visible while sc
 ## 2026-12-29 — fix(attendance): restore restricted role grants for clean installs
 
 Run 63 exposed missing read, insert and checkout grants in fresh database provisioning. Restored them alongside correction access. Existing installs retain their original grants. Retesting against a clean database.
+
+## 2026-12-29 — docs: close lean Phase 1 after passing verification
+
+[Run 64](https://github.com/kushagrad-dev/peopleOS/actions/runs/52564874454) passed on 66c04c302b8fe518bf283e35176d43a3de4c84c5. Lean Phase 1 covers clocking, hours, correction requests, manager reports, holiday calendar, personal profiles, onboarding and CSV/XLSX imports. Verified clean database setup, unit and integration suites, Chromium workflows, builds and Docker smoke checks. The browser suite checks concurrent punches, direct report review, cross-workspace denial, holiday and profile updates, checklist persistence, Excel preview and CSV import rollback. One shift per IST day. Spreadsheet limits: 100 rows, 500 KB, first standard worksheet, values only. This is a development branch, no production deployment.
