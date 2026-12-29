@@ -1,7 +1,7 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, Module, NotFoundException, Param, ParseUUIDPipe, Post, StreamableFile, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Prisma, Role } from '@prisma/client';
-import { IsString, Matches } from 'class-validator';
+import { IsString, Matches, IsBoolean, IsIn, Length } from 'class-validator';
 import { PrismaService } from '../../prisma/prisma.services';
 import { PrismaModule } from '../../prisma/prisma.module';
 import { AuthModule } from '../auth/auth.module';
@@ -18,6 +18,19 @@ function date(s: string) {
   if (!Number.isFinite(+d) || d.toISOString().slice(0,10) !== s)
     throw new BadRequestException('Check the date.');
   return d;
+}
+class Asset {
+  @Matches(/^[A-Za-z0-9._-]{1,40}$/) tag!: string;
+  @IsString() @Length(1,100) label!: string;
+}
+class RequestExit {
+  @IsString() lastDay!: string;
+  @IsString() @Length(0,500) note!: string;
+}
+class Decision { @IsIn(['Accepted','Declined']) state!: string; }
+class Task {
+  @IsIn(['handover','access','settlement']) task!: 'handover'|'access'|'settlement';
+  @IsBoolean() done!: boolean;
 }
 class Dates {
   @Matches(/^(?:\d\d-\d\d)?$/) birthday!: string;
@@ -110,6 +123,66 @@ export class PersonnelController {
   @Delete(':id/files/:file')
   remove(@CurrentUser() a:Actor,@Param('id',ParseUUIDPipe) employeeId:string,@Param('file',ParseUUIDPipe) id:string) {
     return this.change(a,employeeId,'document removed',(tx,scope)=>tx.staffFile.deleteMany({where:{...scope,id}}));
+  }
+  @Post(':id/assets')
+  assign(@CurrentUser() a:Actor,@Param('id',ParseUUIDPipe) id:string,@Body() b:Asset) {
+    if(!b.label.trim()) throw new BadRequestException('Name the asset.');
+    return this.change(a,id,'assign',async (tx,scope)=>{
+      if(await tx.departure.findFirst({where:{...scope,state:{in:['Accepted','Completed']}}}))
+        throw new ConflictException('Offboarding has started.');
+      return tx.equipment.create({data:{...scope,label:b.label.trim(),tag:b.tag.toUpperCase()}});
+    });
+  }
+
+  @Post(':id/assets/:asset/return')
+  receive(@CurrentUser() a:Actor,@Param('id',ParseUUIDPipe) id:string,@Param('asset',ParseUUIDPipe) asset:string) {
+    return this.change(a,id,'return',async (tx,scope)=>{
+      const r=await tx.equipment.updateMany({where:{...scope,id:asset,returned:null},data:{returned:new Date()}});
+      if(!r.count) throw new ConflictException('No outstanding assignment.');
+      return r;
+    });
+  }
+
+  @Post(':id/resign')
+  resign(@CurrentUser() a:Actor,@Param('id',ParseUUIDPipe) id:string,@Body() b:RequestExit) {
+    const lastDay=date(b.lastDay);
+    if(lastDay<workDay(new Date())) throw new BadRequestException('Choose today or later.');
+    return this.change(a,id,'resignation',async (tx,scope)=>{
+      if(await tx.departure.findFirst({where:{...scope,state:'Completed'}})) throw new ConflictException();
+      return tx.departure.create({data:{...scope,lastDay,note:b.note.trim()}});
+    },true);
+  }
+
+  @Post(':id/exits/:exit/review')
+  decide(@CurrentUser() a:Actor,@Param('id',ParseUUIDPipe) id:string,@Param('exit',ParseUUIDPipe) exit:string,@Body() b:Decision) {
+    return this.change(a,id,'decision',async (tx,scope)=>{
+      const r=await tx.departure.updateMany({where:{...scope,id:exit,state:'Pending'},data:{state:b.state}});
+      if(!r.count) throw new ConflictException('No pending request.');
+      return r;
+    });
+  }
+
+  @Post(':id/exits/:exit/task')
+  task(@CurrentUser() a:Actor,@Param('id',ParseUUIDPipe) id:string,@Param('exit',ParseUUIDPipe) exit:string,@Body() b:Task) {
+    return this.change(a,id,'exit '+b.task,async (tx,scope)=>{
+      const r=await tx.departure.updateMany({where:{...scope,id:exit,state:'Accepted'},data:{[b.task]:b.done}});
+      if(!r.count) throw new ConflictException('No open checklist.');
+      return r;
+    });
+  }
+
+  @Post(':id/exits/:exit/complete')
+  finish(@CurrentUser() a:Actor,@Param('id',ParseUUIDPipe) id:string,@Param('exit',ParseUUIDPipe) exit:string) {
+    return this.change(a,id,'exit checklist completed',async (tx,scope)=>{
+      if(await tx.equipment.count({where:{...scope,returned:null}}))
+        throw new ConflictException('Collect outstanding equipment first.');
+      const r=await tx.departure.updateMany({
+        where:{...scope,id:exit,state:'Accepted',handover:true,access:true,settlement:true},
+        data:{state:'Completed'},
+      });
+      if(!r.count) throw new ConflictException('Finish all open tasks.');
+      return r;
+    });
   }
 }
 

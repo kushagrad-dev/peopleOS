@@ -617,3 +617,7 @@ Run 63 exposed missing read, insert and checkout grants in fresh database provis
 ## 2026-12-29 — feat(personnel): add tenant-scoped PDF storage and reminder dates
 
 New Phase 2 tables use forced RLS and restricted runtime grants. HR manages employee PDFs (2 MiB), birthday month/day and probation dates. Employees can download their own files. No public URLs. Validation pending.
+
+## 2026-12-29 — feat(offboarding): track equipment, resignation decisions and exit clearance
+
+Unique active asset tags and serialized employee changes. Only the employee submits a resignation. A separate HR reviewer decides. Checklist completion requires handover, access and settlement confirmations and all equipment returned. This does not revoke accounts, transfer funds or change employment status. CI pending.
