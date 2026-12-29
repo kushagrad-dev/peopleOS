@@ -1,3 +1,4 @@
+import Attendance from "./Attendance";
 import InviteUser from "./InviteUser";
 import CreateWorkspace from "./CreateWorkspace";
 import AcceptInvitation from "./AcceptInvitation";
@@ -193,6 +194,7 @@ function App() {
                 People
               </a>
             )}
+            <a href="#attendance" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Attendance</a>
             <a
               href="#leave"
               className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
@@ -264,6 +266,7 @@ function App() {
               <InviteUser role={user.role} />
             </div>
           )}
+          <Attendance />
           <div id="leave" className="mt-8 space-y-4">
             <LeaveBalances version={overviewVersion} />
             {isHR && <LeaveSettings version={overviewVersion} onChanged={() => setOverviewVersion(v => v + 1)} />}

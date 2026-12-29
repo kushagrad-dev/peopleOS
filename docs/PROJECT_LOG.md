@@ -575,3 +575,7 @@ Added Starter/Growth/Scale seat entitlements (50/250/1000 illustrative limits; n
 ## 2026-12-29 — Lean roadmap, phase 1 • Self-service attendance API
 
 Employees can record a shift and read their last seven shifts without editing a shared spreadsheet. Server timestamps, one shift per IST start date, one open shift per user and tenant, overnight checkout and whole elapsed minutes. No breaks or corrections yet. Added tenant RLS, role grants and startup checks. Apply migrations and regenerate Prisma before starting. Added rollover and duration tests. Database integration, concurrent requests and cross-tenant verification pending.
+
+## 2026-12-29 — Lean roadmap, phase 1 • Attendance dashboard
+
+Added dashboard navigation, clock controls, status refresh and seven recent shifts with elapsed hours. Employees can verify their own times without asking HR. Exercised the TypeScript time helpers in Node 24 for all 1,440 minutes of 31 Dec UTC and an overnight 510-minute example. Full CI and browser checks pending. Corrections and manager reporting remain separate work.
