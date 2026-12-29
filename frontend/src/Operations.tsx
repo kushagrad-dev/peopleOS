@@ -64,7 +64,7 @@ export default function Operations({ hr, review, version, changed }: {
   }
   const profile = workspace?.profile;
   return <section id="operations" className="mt-4 space-y-3 text-sm text-slate-700">
-    <div className="flex items-center justify-between gap-3">
+    <div className="sticky top-2 z-10 flex items-center justify-between gap-3 rounded-lg bg-slate-50 p-2">
       <p role="status" className="font-medium text-indigo-800">{message}</p>
       <button type="button" className="shrink-0 text-indigo-700" onClick={() => {setMessage("");reload();}}>Refresh workspace</button>
     </div>
@@ -72,8 +72,7 @@ export default function Operations({ hr, review, version, changed }: {
       <summary className={title}>Correct my attendance</summary>
       <p>Enter the full shift in IST. Approval replaces the shift on the start date or adds a missing one.</p>
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={e => {
-        const form = e.currentTarget;
-        void save("corrections",fields(e),"Correction submitted.").then(() => form.blur());
+        void save("corrections",fields(e),"Correction submitted.");
       }}>
         <label>Shift start<input required type="datetime-local" name="start" className={input}/></label>
         <label>Shift end<input required type="datetime-local" name="end" className={input}/></label>
@@ -147,7 +146,7 @@ export default function Operations({ hr, review, version, changed }: {
       {rows.length>0 && <>
         <ul className="max-h-56 overflow-auto">{rows.map((r,i)=><li key={i}>{Object.values(r).join(" · ")}</li>)}</ul>
         <p>Creates directory records only. Invitations are separate.</p>
-        <button disabled={busy} className={button} onClick={() => void save("import",{rows},rows.length+" employees imported.")}>Import {rows.length} records</button>
+        <button disabled={busy} className={button} onClick={() => void save("import",{rows},rows.length+(rows.length===1 ? " employee imported." : " employees imported."))}>Import {rows.length} {rows.length===1 ? "record" : "records"}</button>
       </>}
     </details>}
   </section>;

@@ -601,3 +601,7 @@ Added role-specific dashboard sections. Spreadsheet parsing runs locally before 
 ## 2026-12-29 — test(phase1): cover shift races, workspace isolation, approvals and employee import
 
 Extended Chromium and API regression tests. Directory refresh now remounts only after a successful import. Awaiting CI.
+
+## 2026-12-29 — test(operations): verify Excel preview and direct-report review
+
+Added Excel fixture and manager scope assertions. Kept feedback visible while scrolling and clarified single-record import labels. CI pending.

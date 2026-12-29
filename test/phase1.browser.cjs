@@ -274,10 +274,14 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     const proposed = await callOps(staffKey,'operations/corrections',adjustment);
     assert.equal(proposed.status,201);
     const decisionPath = 'operations/corrections/'+(await proposed.json()).id;
+    const supervisorKey = await ownLogin(tenant.id,managerEmail);
+    const direct = await (await callOps(supervisorKey,'operations/team?day=2025-01-01')).json();
+    assert.ok(direct.people.some(p => p.fullName === 'Browser Invited'));
+    assert.ok(!direct.people.some(p => p.fullName === 'Browser Test Owner'));
     const accept = {status:'Approved'};
     assert.equal((await callOps(otherKey,decisionPath,accept)).status,403);
     assert.equal((await callOps(staffKey,decisionPath,accept)).status,403);
-    assert.equal((await callOps(adminKey,decisionPath,accept)).status,201);
+    assert.equal((await callOps(supervisorKey,decisionPath,accept)).status,201);
     assert.equal((await callOps(adminKey,decisionPath,accept)).status,409);
     const report = await (await callOps(adminKey,'operations/team?day=2025-01-01')).json();
     assert.ok(report.people.some(p=>p.minutes===510));
@@ -291,12 +295,26 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     await ops.getByRole('button',{name:'Add holiday'}).click();
     await ops.getByText('2027-01-01 · Company holiday',{exact:true}).waitFor();
     await ops.getByText('Import employees',{exact:true}).click();
+    // Exercise shared-string and inline-string cells before replacing the preview with CSV.
+    const { zipSync, strToU8 } = require('../frontend/node_modules/fflate');
+    const excelSample = zipSync({
+      'xl/sharedStrings.xml': strToU8('<sst><si><t>Excel Analyst</t></si></sst>'),
+      'xl/worksheets/sheet1.xml': strToU8('<worksheet><sheetData>'+
+        '<row><c r="A1"><v>employeeCode</v></c><c r="B1"><v>fullName</v></c><c r="C1"><v>workEmail</v></c></row>'+
+        '<row><c r="A2" t="inlineStr"><is><t>XL01</t></is></c><c r="B2" t="s"><v>0</v></c><c r="C2"><v>excel@example.test</v></c></row>'+
+        '</sheetData></worksheet>'),
+    });
+    await ops.getByLabel('Employee file').setInputFiles({
+      name:'preview.xlsx', mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer:Buffer.from(excelSample),
+    });
+    await ops.getByText(/XL01 · Excel Analyst/).waitFor();
     await ops.getByLabel('Employee file').setInputFiles({
       name:'people.csv',mimeType:'text/csv',
       buffer:Buffer.from('employeeCode,fullName,workEmail,jobTitle\r\nCI22,"Taylor, Alex",alex@example.test,Analyst'),
     });
-    await ops.getByRole('button',{name:'Import 1 records'}).click();
-    await ops.getByText('1 employees imported.',{exact:true}).waitFor();
+    await ops.getByRole('button',{name:'Import 1 record'}).click();
+    await ops.getByText('1 employee imported.',{exact:true}).waitFor();
     await ops.getByText('Onboarding checklist',{exact:true}).click();
     const checklist = ops.locator('fieldset').filter({hasText:'CI22'});
     await checklist.getByRole('checkbox').first().click();
