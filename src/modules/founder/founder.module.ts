@@ -79,7 +79,7 @@ export class DeskController {
       const holidays=await tx.holiday.findMany({where:{tenantId,day:{gte:today}},orderBy:{day:'asc'},take:5});
       const corrections=await tx.correction.count({where:{tenantId,status:'Pending'}});
       const exits=await tx.departure.count({where:{tenantId,state:'Pending'}});
-      const reviews=await tx.personnelDate.count({where:{tenantId,probation:{lte:new Date(+today+7*86400000)}}});
+      const reviews=await tx.personnelDate.count({where:{tenantId,employeeId:{in:staff.map(p=>p.id)},probation:{lte:new Date(+today+7*86400000)}}});
       return {claims,stats:{corrections,exits,reviews,employees:staff.length,present:present.length,leave:away.length,missing:staff.length-present.length-away.length,
         pendingLeave,pendingExpenses,holidays,payroll:payroll?.items.reduce((sum,i)=>sum+i.netMinor,0),stage:payroll?.status}};
     });
@@ -91,6 +91,7 @@ class DailyMail {
   private timer?:ReturnType<typeof setInterval>;
   private sent=new Set<string>();
   private busy=false;
+  private day='';
   onModuleInit(){
     if(!process.env.DIGEST_TENANTS || !process.env.RESEND_API_KEY)return;
     this.timer=setInterval(()=>void this.tick(),15*60000);
@@ -101,6 +102,7 @@ class DailyMail {
   async tick(){
     const now=new Date(Date.now()+19800000);
     if(this.busy||now.getUTCHours()!==9)return;
+    if(this.day!==now.toISOString().slice(0,10)){this.sent.clear();this.day=now.toISOString().slice(0,10);}
     this.busy=true;
     try {
       for(const tenantId of (process.env.DIGEST_TENANTS||'').split(',').map(t=>t.trim()).filter(Boolean)){

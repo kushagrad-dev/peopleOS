@@ -264,7 +264,8 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
       body: JSON.stringify({ name:'Isolation', slug:'other-'+id, fullName:'Other Owner', email,password }),
     });
     assert.equal(other.status,201);
-    const otherKey = await ownLogin((await other.json()).tenant.id,email);
+    const secondTenant = (await other.json()).tenant.id;
+    const otherKey = await ownLogin(secondTenant,email);
     const punches = await Promise.all([1,2].map(()=>callOps(staffKey,'attendance/clock-in',{})));
     assert.deepEqual(punches.map(x=>x.status).sort(),[201,409]);
     assert.equal((await callOps(staffKey,'attendance/clock-out',{})).status,201);
@@ -422,6 +423,26 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     assert.equal((await callOps(adminKey,'launch/trial',{})).status,409);
     assert.equal((await callOps(adminKey,'launch/checkout',{})).status,503);
     assert.equal((await callOps(adminKey,'recovery/reset',{tenantId:tenant.id,code:'0'.repeat(64),password})).status,400);
+    // Seed one disposable code without contacting an email provider.
+    const { PrismaClient } = require('@prisma/client');
+    const isolatedDb = new PrismaClient({ datasources: { db: { url: database } } });
+    const code = randomBytes(32).toString('hex');
+    try {
+      await isolatedDb.$transaction(async tx=>{
+        await tx.$queryRaw`SELECT set_config('peopleos.tenant_id', ${secondTenant}, true)`;
+        const target=await tx.user.findFirstOrThrow({where:{tenantId:secondTenant,email}});
+        await tx.recovery.create({data:{tenantId:secondTenant,userId:target.id,
+          digest:require('node:crypto').createHash('sha256').update(code).digest('hex'),
+          expires:new Date(Date.now()+60000)}});
+      });
+    } finally { await isolatedDb.$disconnect(); }
+    const newSecret=randomBytes(24).toString('hex');
+    const resetBody={tenantId:secondTenant,code,password:newSecret};
+    assert.equal((await callOps(otherKey,'recovery/reset',{...resetBody,tenantId:tenant.id})).status,400);
+    assert.equal((await callOps(otherKey,'recovery/reset',resetBody)).status,201);
+    assert.equal((await callOps(otherKey,'recovery/reset',resetBody)).status,400);
+    assert.equal((await callOps(otherKey,'launch')).status,401);
+    assert.equal((await callOps(adminKey,'launch')).status,200);
     await managerContext.close();
     await isolated.close();
     await page.getByRole('button', { name: 'Sign out' }).click();

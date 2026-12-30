@@ -116,7 +116,7 @@ export class LaunchController {
       mode:'subscription',client_reference_id:tenantId,'line_items[0][price]':process.env.STRIPE_GROWTH_PRICE||'',
       'line_items[0][quantity]':'1',success_url:process.env.APP_ORIGIN+'/#billing',cancel_url:process.env.APP_ORIGIN+'/#billing',
     }),'growth-'+tenantId+'-'+(current?.checkout||'start'));
-    if(session.livemode||!session.url?.startsWith('https://checkout.stripe.com/'))throw new BadRequestException();
+    if(session.livemode!==false||!session.url?.startsWith('https://checkout.stripe.com/'))throw new BadRequestException();
     const checkout=session.id;
     await this.db.inTenant(tenantId,tx=>tx.workspaceOption.upsert({where:{tenantId},create:{tenantId,checkout},update:{checkout}}));
     return {url:session.url};
@@ -129,7 +129,7 @@ export class LaunchController {
     if(!record?.checkout)throw new ConflictException('Start test checkout first.');
     const session=await stripe('checkout/sessions/'+encodeURIComponent(record.checkout)+'?expand[]=subscription');
     const item=session.subscription?.items.data[0];
-    if(session.livemode||session.client_reference_id!==tenantId||session.status!=='complete'||!item||
+    if(session.id!==record.checkout||session.livemode!==false||session.client_reference_id!==tenantId||session.status!=='complete'||!item||
       item.price.id!==process.env.STRIPE_GROWTH_PRICE)throw new ConflictException('Test checkout incomplete.');
     const paidThrough=session.payment_status==='paid' && session.subscription?.status==='active'
       ?new Date(item.current_period_end*1000):null;

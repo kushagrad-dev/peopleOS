@@ -661,3 +661,7 @@ The new entitlement lookup exposed outdated auth and billing fixtures. Updated t
 ## 2026-12-30 — ops(phase5): daily PostgreSQL archives, readiness monitor and restore smoke test
 
 Compose backup and monitor services are private. Seven-day local rotation and a CI restore to a second database. Added 25 concurrent-batch readiness probes. Separate encrypted off-host storage and alert routing remain operator tasks.
+
+## 2026-12-30 — test(launch): verify password recovery and provider reconciliation offline
+
+Exercises real session revocation, code replay and cross-workspace denial with a disposable code. Added mocked checkout tests and strict session matching. Excludes inactive employees from probation count. Digest state resets daily.
