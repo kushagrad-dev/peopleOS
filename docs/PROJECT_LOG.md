@@ -657,3 +657,7 @@ Responsive sign-in landing with plan comparison, beta terms and privacy notice. 
 ## 2026-12-30 — test(billing): cover trial expiry and registration seat checks
 
 The new entitlement lookup exposed outdated auth and billing fixtures. Updated their transaction mocks and added active and expired trial cases. Retesting the full suite.
+
+## 2026-12-30 — ops(phase5): daily PostgreSQL archives, readiness monitor and restore smoke test
+
+Compose backup and monitor services are private. Seven-day local rotation and a CI restore to a second database. Added 25 concurrent-batch readiness probes. Separate encrypted off-host storage and alert routing remain operator tasks.

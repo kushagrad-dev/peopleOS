@@ -57,5 +57,36 @@ services:
     depends_on:
       api:
         condition: service_healthy
+  backup:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: peopleos_admin
+      PGDATABASE: peopleos
+      PGPASSWORD: ${PEOPLEOS_DB_ADMIN_PASSWORD:?required}
+    entrypoint: ["sh","/opt/backup.sh"]
+    volumes:
+      - ./ops/backup.sh:/opt/backup.sh:ro
+      - backups:/backups
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL","find /backups -name '*.dump' -mmin -1500 | grep -q ."]
+      interval: 60s
+      timeout: 5s
+      retries: 2
+  monitor:
+    image: node:24-alpine
+    restart: unless-stopped
+    user: node
+    command: ["node","/opt/monitor.mjs"]
+    volumes:
+      - ./ops/monitor.mjs:/opt/monitor.mjs:ro
+    depends_on:
+      api:
+        condition: service_healthy
 volumes:
+  backups:
   database:
