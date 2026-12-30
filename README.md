@@ -2,6 +2,10 @@
 
 PeopleOS is a multi-tenant HR SaaS development MVP for lean HR teams. It uses NestJS, TypeScript, Prisma/PostgreSQL and React/Tailwind.
 
+## Lean roadmap updates
+
+The private branch adds attendance, employee files, onboarding and offboarding, expense approvals, daily reporting and optional provider adapters. See the [interview walkthrough](docs/INTERVIEW_GUIDE.md) and [private deployment checklist](docs/PRIVATE_LAUNCH.md). Use synthetic employee records only.
+
 ## Implemented workflows
 
 - Workspace creation, invitation onboarding, role-based access, session restoration and logout.
@@ -11,7 +15,7 @@ PeopleOS is a multi-tenant HR SaaS development MVP for lean HR teams. It uses Ne
 - Payroll preview, revision-bound human approval and employee-only printable payslips.
 - Subscription seat entitlements with synthetic signed events and a role-scoped plan UI.
 
-Payroll is preview-only. No automated disbursement, real subscription payments or live provider integration. The optional AI generation adapter is not live-validated. See [roadmap](docs/ROADMAP.md), [project log](docs/PROJECT_LOG.md) and [deployment guide](docs/DEPLOYMENT.md) for acceptance and limits.
+Payroll is preview-only. No automated disbursement or real subscription payments. Hosted checkout accepts Stripe test credentials only. The optional AI generation adapter is not live-validated. See [roadmap](docs/ROADMAP.md), [project log](docs/PROJECT_LOG.md) and [deployment guide](docs/DEPLOYMENT.md) for acceptance and limits.
 
 ## Local development
 

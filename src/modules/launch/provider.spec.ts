@@ -1,3 +1,5 @@
+// This isolated controller test does not bootstrap Nest's ESM configuration module.
+jest.mock('../auth/auth.module',()=>({AuthModule:class TestAuthModule {}}));
 import { LaunchController } from './launch.module';
 import { Role } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.services';

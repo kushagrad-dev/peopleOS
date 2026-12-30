@@ -665,3 +665,7 @@ Compose backup and monitor services are private. Seven-day local rotation and a 
 ## 2026-12-30 — test(launch): verify password recovery and provider reconciliation offline
 
 Exercises real session revocation, code replay and cross-workspace denial with a disposable code. Added mocked checkout tests and strict session matching. Excludes inactive employees from probation count. Digest state resets daily.
+
+## 2026-12-30 — docs and tests: trace the résumé stack and isolate hosted checkout tests
+
+Private launch guide and interview walkthrough now linked from README. Run 52676684852 passed the restore and browser checks. Isolated the provider unit test from unrelated Nest configuration imports after Jest rejected the ESM dependency. Full application authentication remains exercised in the API and browser suites.
