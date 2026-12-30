@@ -1,3 +1,4 @@
+import {Welcome,WorkspaceTools} from "./Welcome";
 import Desk from "./Desk";
 import Personnel from "./Personnel";
 import Operations from "./Operations";
@@ -213,6 +214,7 @@ function App() {
             <a href="#assistant" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">HR assistant</a>
           </nav>
 
+          <WorkspaceTools owner={user.role==="OWNER"} changed={()=>setOverviewVersion(v=>v+1)} />
           <div id="overview" className="mt-8" aria-live="polite">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold text-slate-900">Overview</h2>
@@ -371,8 +373,7 @@ function App() {
             <span className="block text-indigo-400">work better.</span>
           </h1>
           <p className="mt-6 max-w-md text-lg leading-8 text-slate-400">
-            A unified workspace to manage your people, teams and everyday HR
-            operations.
+            Track time, approve leave and expenses, and keep employee records together. Built for small teams.
           </p>
 
           <div className="mt-12 grid grid-cols-2 gap-4">
@@ -420,6 +421,7 @@ function App() {
             </p>
           </div>
 
+          <Welcome tenantId={tenantId} email={email} start={()=>setCreatingWorkspace(true)} />
           <form onSubmit={handleLogin} className="space-y-5">
             <div>
               <label

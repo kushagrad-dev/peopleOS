@@ -410,6 +410,18 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     const personalBalance=await callOps(staffKey,'assistant/ask',{question:'What is my leave balance?',useModel:false});
     assert.match((await personalBalance.json()).answer,/remaining leave/);
     assert.equal((await callOps(staffKey,'assistant/letter',{kind:'Offer letter'})).status,403);
+    assert.equal((await callOps(staffKey,'launch/trial',{})).status,403);
+    assert.equal((await callOps(staffKey,'launch/feedback',{message:'Private test feedback'})).status,201);
+    assert.equal((await (await callOps(otherKey,'launch')).json()).feedback.length,0);
+    assert.equal((await (await callOps(adminKey,'launch')).json()).feedback[0].message,'Private test feedback');
+    assert.equal((await callOps(staffKey,'launch/logo',{logo:''})).status,403);
+    assert.equal((await callOps(adminKey,'launch/logo',{logo:'https://invalid.example'})).status,400);
+    await page.locator('#setup summary').first().click();
+    await page.getByRole('button',{name:'Start 14-day Growth trial'}).click();
+    await page.getByText(/Growth trial ends/).waitFor();
+    assert.equal((await callOps(adminKey,'launch/trial',{})).status,409);
+    assert.equal((await callOps(adminKey,'launch/checkout',{})).status,503);
+    assert.equal((await callOps(adminKey,'recovery/reset',{tenantId:tenant.id,code:'0'.repeat(64),password})).status,400);
     await managerContext.close();
     await isolated.close();
     await page.getByRole('button', { name: 'Sign out' }).click();

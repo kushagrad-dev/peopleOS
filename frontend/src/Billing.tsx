@@ -58,7 +58,7 @@ export default function Billing({ canChange, version, onChanged }: { canChange: 
             canChange && summary.sandboxEnabled && <button disabled={busy} onClick={() => void select(plan)} className="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white disabled:opacity-50">Select {names[plan]}</button>}
         </article>)}
       </div>
-      <p className="text-sm text-slate-500">{summary.sandboxEnabled ? "Demo plans only. No charges or real payments." : "Live billing is not connected. Plan changes are unavailable."}</p>
+      <p className="text-sm text-slate-500">{summary.sandboxEnabled ? "Demo plans only. No charges or real payments." : "Private environment. Trials and optional test checkout are in Workspace setup."}</p>
     </>}
   </section>;
 }

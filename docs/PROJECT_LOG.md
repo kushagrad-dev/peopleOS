@@ -649,3 +649,7 @@ Phase 3 verified in run 52675648770. Personal balance questions use scoped leave
 ## 2026-12-30 — feat(phase5): owner trials, test checkout, password recovery and workspace settings
 
 Phase 4 passed run 52675980320. Added workspace-scoped branding and feedback, single-use recovery with session revocation, one Growth trial per tenant and Stripe test checkout with explicit server reconciliation. Test key required. Real charges and unattended billing lifecycle are disabled. Provider calls unverified.
+
+## 2026-12-30 — feat(phase5): private beta landing, recovery, setup, pricing and feedback UI
+
+Responsive sign-in landing with plan comparison, beta terms and privacy notice. Owner setup guides, PNG logo, trial and feedback inbox. Checkout is visible only with test configuration. Added regression tests for roles, invalid recovery, isolation, trial reuse and disabled payments.
