@@ -32,6 +32,12 @@ services:
       FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:?required}
       NODE_ENV: production
       PORT: 3000
+      DIGEST_TENANTS: ${DIGEST_TENANTS:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      PEOPLEOS_AI_ENABLED: ${PEOPLEOS_AI_ENABLED:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
       BILLING_SANDBOX_ENABLED: "false"
     depends_on:
       db:

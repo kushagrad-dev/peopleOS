@@ -74,7 +74,7 @@ export default function HrAssistant({ role, onSubmitted }: { role: string; onSub
   return (
     <section id="assistant" className="mt-10 border-t border-slate-200 pt-8 space-y-5">
       <div className="flex items-center gap-2"><Sparkles size={21} className="text-indigo-600" /><h2 className="text-xl font-semibold">HR assistant</h2></div>
-      <p className="text-sm text-slate-600">Ask about published company policies, check approved read tools, or prepare a leave request for your own confirmation.</p>
+      <p className="text-sm text-slate-600">Ask “What is my leave balance?”, search company policies, check approved read tools, or prepare a leave request for your own confirmation.</p>
       {role === "OWNER" && <div className="rounded-lg border border-slate-200 p-3 text-sm">
         <label className="flex gap-2 items-center"><input type="checkbox" checked={settings.enabled} disabled={!!busy || !settings.configured}
           onChange={e => {
@@ -82,7 +82,7 @@ export default function HrAssistant({ role, onSubmitted }: { role: string; onSub
             if (enabled && !window.confirm("Allow optional external AI synthesis of employee-visible policy excerpts and questions?")) return;
             void run("settings", async () => { setSettings((await api.patch<Settings>("/assistant/settings", { enabled })).data); setUseModel(false); });
           }} /> Allow optional AI synthesis</label>
-        <p className="mt-1 text-xs text-slate-500">{settings.configured ? "Only opt-in questions and policy excerpts are sent to the AI provider." : "AI synthesis is not configured on the server. Policy search still works."}</p>
+        <p className="mt-1 text-xs text-slate-500">{settings.configured ? "AI receives opt-in policy questions and excerpts, or the letter type for a closing suggestion." : "AI synthesis is not configured on the server. Policy search still works."}</p>
       </div>}
       <form onSubmit={ask} className="space-y-3 rounded-xl border border-slate-200 p-4">
         <label className="block text-sm font-medium">Policy question

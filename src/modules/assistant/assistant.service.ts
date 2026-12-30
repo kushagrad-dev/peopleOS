@@ -1,3 +1,4 @@
+import { balances } from '../leaves/leave-balances';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { EmployeeStatus, Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.services';
@@ -77,6 +78,14 @@ export class AssistantService {
   }
 
   async ask(user: AuthenticatedUser, body: AskDto) {
+    if (/\b(my leave balance|my remaining leave|how (?:many|much) (?:days? of )?leave (?:days? )?do i have)\b/i.test(body.question)) {
+      return this.prisma.inTenant(user.tenantId,async tx=>{
+        const employee=await tx.employee.findFirst({where:{tenantId:user.tenantId,userId:user.userId,archivedAt:null}});
+        const year=new Date(Date.now()+19800000).getUTCFullYear();
+        const rows=employee ? await balances(tx,user.tenantId,employee.id,year) : [];
+        return {answer:employee ? year+' remaining leave · '+rows.map(r=>r.leaveType+': '+(r.remainingDays??'allowance not set')).join(' · ') : 'No linked employee record.',sources:[],mode:'extractive'};
+      });
+    }
     const terms = searchTerms(body.question);
     if (!terms.length) return { answer: 'Please ask a more specific policy question.', sources: [], mode: 'extractive' };
     const query = terms.join(' OR ');

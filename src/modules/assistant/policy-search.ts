@@ -44,3 +44,18 @@ export async function synthesize(question: string, sources: PolicySource[]): Pro
     return null;
   }
 }
+
+export async function draftTemplate(kind:string) {
+  if(!modelConfigured())return null;
+  try {
+    const response=await fetch('https://api.openai.com/v1/responses',{
+      method:'POST',headers:{Authorization:'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'},
+      body:JSON.stringify({store:false,model:process.env.OPENAI_MODEL,max_output_tokens:160,
+        input:'Write only a professional closing paragraph for an HR '+kind+'. Maximum 40 words. No names, dates, promises, terms, signatures, placeholders or invented facts.'}),
+      signal:AbortSignal.timeout(10000),
+    });
+    if(!response.ok)return null;
+    const data=await response.json() as {output?:{content?:{type:string;text:string}[]}[]};
+    return data.output?.flatMap(o=>o.content??[]).find(c=>c.type==='output_text')?.text?.trim().slice(0,500)||null;
+  } catch {return null;}
+}

@@ -1,3 +1,4 @@
+import api from "./lib/api";
 import { useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 
@@ -13,6 +14,12 @@ type Props = { company:string; name:string; job:string; joining:string; today:st
 export default function Letters({company,name,job,joining,today}:Props) {
   const [kind,setKind] = useState("Offer letter");
   const [draft,setDraft] = useState("");
+  const [help,setHelp]=useState("");
+  async function suggest(){
+    setHelp("Drafting…");
+    const r=await api.post<{template:string|null}>("/assistant/letter",{kind}).catch(()=>null);
+    setHelp(r?.data.template||"AI unavailable. Your editable draft is still ready.");
+  }
   const offer = kind==="Offer letter";
   function generate(e:FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -36,7 +43,7 @@ export default function Letters({company,name,job,joining,today}:Props) {
   </article>;
   return <details className={panel}>
     <summary className={heading+" cursor-pointer"}>Letters and certificates</summary>
-    <form onSubmit={generate} onChange={()=>setDraft("")} className="grid gap-3 sm:grid-cols-2">
+    <form onSubmit={generate} onChange={()=>{setDraft("");setHelp("")}} className="grid gap-3 sm:grid-cols-2">
       <label>Document type<select className={field} value={kind} onChange={e=>setKind(e.target.value)}>
         <option>Offer letter</option><option>Experience letter</option><option>Internship certificate</option>
       </select></label>
@@ -49,6 +56,9 @@ export default function Letters({company,name,job,joining,today}:Props) {
     </form>
     {draft && <>
       <label>Review and edit before printing<textarea className={field} rows={8} value={draft} onChange={e=>setDraft(e.target.value)}/></label>
+      <button className="text-indigo-700" disabled={help==="Drafting…"} onClick={()=>void suggest()}>Suggest an AI closing</button>
+      {help&&<p>{help}</p>}
+      {help&&!help.startsWith("AI unavailable")&&help!=="Drafting…"&&<button onClick={()=>{setDraft(d=>d.slice(0,d.lastIndexOf("\n\n"))+"\n\n"+help+d.slice(d.lastIndexOf("\n\n")));setHelp("")}}>Insert before signature</button>}
       {page}
       <button className="mr-3 text-indigo-700" onClick={()=>setDraft("")}>Close preview</button>
       <button className={primary} onClick={()=>window.print()}>Print or save as PDF</button>

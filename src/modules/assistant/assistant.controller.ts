@@ -1,3 +1,8 @@
+import { IsIn } from 'class-validator';
+import { draftTemplate } from './policy-search';
+class LetterRequest {
+  @IsIn(['Offer letter','Experience letter','Internship certificate']) kind!:string;
+}
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -34,6 +39,12 @@ export class AssistantController {
   @Patch('settings') @Roles(Role.OWNER)
   setSettings(@CurrentUser() user: AuthenticatedUser, @Body() body: AssistantSettingsDto) {
     return this.assistant.setSettings(user, body.enabled);
+  }
+
+  @Post('letter') @Roles(Role.OWNER, Role.ADMIN, Role.HR_MANAGER) @UseGuards(AuthRateLimitGuard)
+  async letter(@CurrentUser() user:AuthenticatedUser,@Body() body:LetterRequest) {
+    const settings=await this.assistant.settings(user);
+    return {template:settings.enabled ? await draftTemplate(body.kind) : null};
   }
 
   @Post('ask') @UseGuards(AuthRateLimitGuard)

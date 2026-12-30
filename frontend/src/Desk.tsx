@@ -3,7 +3,7 @@ import api from "./lib/api";
 import {panel,primary,field,heading} from "./Letters";
 
 type Data={claims:{id:string;self:boolean;name:string;spent:string;description:string;amount:number;status:string}[];
- stats?:{employees:number;present:number;leave:number;missing:number;pendingLeave:number;pendingExpenses:number;payroll?:number;stage?:string;holidays:{day:string;name:string}[]}};
+ stats?:{corrections:number;exits:number;reviews:number;employees:number;present:number;leave:number;missing:number;pendingLeave:number;pendingExpenses:number;payroll?:number;stage?:string;holidays:{day:string;name:string}[]}};
 const money=(n:number)=>"₹"+(n/100).toLocaleString("en-IN",{minimumFractionDigits:2});
 export default function Desk({version}:{version:number}){
  const today=new Date(Date.now()+19800000).toISOString().slice(0,10);
@@ -37,6 +37,9 @@ export default function Desk({version}:{version:number}){
  <div className="flex flex-wrap items-center justify-between gap-3"><h2 className={heading}>{s?"Founder dashboard":"My expenses"}</h2>
  <button onClick={()=>setRev(v=>v+1)}>Refresh desk</button></div>
  {s&&<>
+ <div className="rounded-xl bg-indigo-50 p-4"><b>Daily briefing · {today}</b>
+ <p>{s.pendingLeave+s.pendingExpenses+s.corrections+s.exits} pending requests across the workspace. {s.reviews} probation reviews due by next week.</p>
+ <a href="#operations" className="text-indigo-700">{s.corrections} attendance corrections</a> · <a href="#personnel" className="text-indigo-700">{s.exits} resignations</a></div>
  <p>Today in India · {s.employees} employees</p>
  {[["Present",s.present],["On leave",s.leave],["No punch or leave",s.missing]].map(([label,n])=><div key={label} className="grid grid-cols-2 items-center"><span>{label} · {n}</span><progress className="w-full accent-indigo-600" max={s.employees||1} value={n}/></div>)}
  <p>Pending across all months · {s.pendingLeave} leave requests · {s.pendingExpenses} expenses</p>

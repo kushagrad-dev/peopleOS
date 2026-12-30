@@ -641,3 +641,7 @@ Raised proxy request allowance for multipart overhead while keeping the 2 MiB fi
 ## 2026-12-30 — feat(phase3): founder metrics, receipt review and monthly CSV
 
 Daily IST attendance distinguishes missing punches from approved leave. Payroll and expenses use integer paise. Owners and admins review other users’ expenses. PDF receipts are private. Browser tests cover isolation and repeat decisions. CI pending.
+
+## 2026-12-30 — feat(phase4): personal leave answers, founder briefing and opt-in automation
+
+Phase 3 verified in run 52675648770. Personal balance questions use scoped leave data locally. Policy Q&A retains indexed retrieval. Optional AI drafts a closing from document type alone. Owners can opt into daily 09:00 IST digest delivery through operator configuration. No external services exercised. CI pending.

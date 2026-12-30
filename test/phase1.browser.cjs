@@ -407,6 +407,9 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     assert.equal((await callOps(adminKey,expenseRoute,accept)).status,409);
     await page.locator('#desk').getByText('Refresh desk').click();
     await page.locator('#desk').getByText(/Bus fare/).waitFor();
+    const personalBalance=await callOps(staffKey,'assistant/ask',{question:'What is my leave balance?',useModel:false});
+    assert.match((await personalBalance.json()).answer,/remaining leave/);
+    assert.equal((await callOps(staffKey,'assistant/letter',{kind:'Offer letter'})).status,403);
     await managerContext.close();
     await isolated.close();
     await page.getByRole('button', { name: 'Sign out' }).click();

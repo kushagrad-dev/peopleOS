@@ -1,3 +1,5 @@
+import { Injectable } from '@nestjs/common';
+import { mail } from './mail';
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, Module, NotFoundException, Param, ParseUUIDPipe, Post, Query, StreamableFile, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { IsIn, Length, Matches } from 'class-validator';
@@ -75,10 +77,49 @@ export class DeskController {
       const pendingLeave=await tx.leaveRequest.count({where:{tenantId,status:'PENDING'}});
       const pendingExpenses=await tx.expense.count({where:{tenantId,status:'Pending'}});
       const holidays=await tx.holiday.findMany({where:{tenantId,day:{gte:today}},orderBy:{day:'asc'},take:5});
-      return {claims,stats:{employees:staff.length,present:present.length,leave:away.length,missing:staff.length-present.length-away.length,
+      const corrections=await tx.correction.count({where:{tenantId,status:'Pending'}});
+      const exits=await tx.departure.count({where:{tenantId,state:'Pending'}});
+      const reviews=await tx.personnelDate.count({where:{tenantId,probation:{lte:new Date(+today+7*86400000)}}});
+      return {claims,stats:{corrections,exits,reviews,employees:staff.length,present:present.length,leave:away.length,missing:staff.length-present.length-away.length,
         pendingLeave,pendingExpenses,holidays,payroll:payroll?.items.reduce((sum,i)=>sum+i.netMinor,0),stage:payroll?.status}};
     });
   }
 }
-@Module({imports:[PrismaModule,AuthModule],controllers:[DeskController]})
+@Injectable()
+class DailyMail {
+  constructor(private db:PrismaService){}
+  private timer?:ReturnType<typeof setInterval>;
+  private sent=new Set<string>();
+  private busy=false;
+  onModuleInit(){
+    if(!process.env.DIGEST_TENANTS || !process.env.RESEND_API_KEY)return;
+    this.timer=setInterval(()=>void this.tick(),15*60000);
+    this.timer.unref();
+    void this.tick();
+  }
+  onModuleDestroy(){clearInterval(this.timer);}
+  async tick(){
+    const now=new Date(Date.now()+19800000);
+    if(this.busy||now.getUTCHours()!==9)return;
+    this.busy=true;
+    try {
+      for(const tenantId of (process.env.DIGEST_TENANTS||'').split(',').map(t=>t.trim()).filter(Boolean)){
+        const d=await this.db.inTenant(tenantId,async tx=>({
+          owners:await tx.user.findMany({where:{tenantId,status:'ACTIVE',role:'OWNER'},select:{email:true,id:true}}),
+          expenses:await tx.expense.count({where:{tenantId,status:'Pending'}}),
+          leaves:await tx.leaveRequest.count({where:{tenantId,status:'PENDING'}}),
+          corrections:await tx.correction.count({where:{tenantId,status:'Pending'}}),
+          exits:await tx.departure.count({where:{tenantId,state:'Pending'}}),
+        }));
+        for(const owner of d.owners){
+          const key='daily-'+owner.id+'-'+now.toISOString().slice(0,10);
+          if(this.sent.has(key))continue;
+          if(await mail(owner.email,'PeopleOS daily review','Pending items: '+d.leaves+' leave, '+d.expenses+' expense, '+d.corrections+' attendance and '+d.exits+' resignation requests. Open your workspace to review.',key))this.sent.add(key);
+          else console.error('Daily email delivery failed');
+        }
+      }
+    } catch {console.error('Daily reminder job failed');} finally {this.busy=false;}
+  }
+}
+@Module({providers:[DailyMail],imports:[PrismaModule,AuthModule],controllers:[DeskController]})
 export class FounderModule {}
