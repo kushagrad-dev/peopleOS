@@ -669,3 +669,7 @@ Exercises real session revocation, code replay and cross-workspace denial with a
 ## 2026-12-30 — docs and tests: trace the résumé stack and isolate hosted checkout tests
 
 Private launch guide and interview walkthrough now linked from README. Run 52676684852 passed the restore and browser checks. Isolated the provider unit test from unrelated Nest configuration imports after Jest rejected the ESM dependency. Full application authentication remains exercised in the API and browser suites.
+
+## 2026-12-30 — docs: record private beta verification for phases 3–5 [skip ci]
+
+Private branch phase3-through-launch includes the Phase 2 baseline. [Phase 3](https://github.com/kushagrad-dev/peopleOS/actions/runs/52675648770), [Phase 4](https://github.com/kushagrad-dev/peopleOS/actions/runs/52675980320), [Phase 5](https://github.com/kushagrad-dev/peopleOS/actions/runs/52677085377) passed. Final tested revision c828020 includes mocked provider verification, recovery token consumption and session revocation, API and browser regressions, container startup and disposable PostgreSQL restore. Guides: [technical walkthrough](INTERVIEW_GUIDE.md) and [private setup](PRIVATE_LAUNCH.md). No public deployment, merge, production payments, live provider checks, capacity certification or external communications. Private beta only.
