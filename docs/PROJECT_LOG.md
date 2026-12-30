@@ -653,3 +653,7 @@ Phase 4 passed run 52675980320. Added workspace-scoped branding and feedback, si
 ## 2026-12-30 — feat(phase5): private beta landing, recovery, setup, pricing and feedback UI
 
 Responsive sign-in landing with plan comparison, beta terms and privacy notice. Owner setup guides, PNG logo, trial and feedback inbox. Checkout is visible only with test configuration. Added regression tests for roles, invalid recovery, isolation, trial reuse and disabled payments.
+
+## 2026-12-30 — test(billing): cover trial expiry and registration seat checks
+
+The new entitlement lookup exposed outdated auth and billing fixtures. Updated their transaction mocks and added active and expired trial cases. Retesting the full suite.

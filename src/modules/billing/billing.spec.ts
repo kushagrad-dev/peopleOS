@@ -21,7 +21,8 @@ describe('billing sandbox and seat entitlement', () => {
     expect(effectivePlan(SubscriptionPlan.GROWTH, SubscriptionStatus.CANCELLED)).toBe(SubscriptionPlan.STARTER);
   });
   it('enforces the limit before creating a new active employee', async () => {
-    const tx = { subscription: { findUnique: jest.fn().mockResolvedValue(null) },
+    const tx = { workspaceOption: { findUnique: jest.fn().mockResolvedValue(null) },
+    subscription: { findUnique: jest.fn().mockResolvedValue(null) },
       employee: { count: jest.fn().mockResolvedValue(PLAN_LIMITS.STARTER) } } as unknown as Prisma.TransactionClient;
     await expect(requireSeat(tx, 'tenant')).rejects.toThrow('Workspace employee seat limit reached');
   });

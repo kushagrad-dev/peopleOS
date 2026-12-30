@@ -17,6 +17,7 @@ describe('AuthService', () => {
   const txMock = {
     auditEvent: { create: jest.fn() },
     $queryRaw: jest.fn(),
+    workspaceOption: { findUnique: jest.fn().mockResolvedValue(null) },
     subscription: { findUnique: jest.fn() },
     invitation: { updateMany: jest.fn() },
     user: { create: jest.fn() },
