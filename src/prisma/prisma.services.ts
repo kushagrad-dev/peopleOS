@@ -16,11 +16,11 @@ export class PrismaService
     if (process.env.NODE_ENV === 'production') {
       const [role] = await this.$queryRaw<{ safe: boolean }[]>`
         SELECT NOT (r.rolsuper OR r.rolbypassrls)
-          AND (SELECT count(*) = 24 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity
+          AND (SELECT count(*) = 25 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity
             AND NOT pg_has_role(current_user, c.relowner, 'MEMBER'))
             FROM pg_class c JOIN pg_namespace n ON c.relnamespace = n.oid
             WHERE n.nspname = 'public' AND c.relname IN
-              ('Tenant','User','Department','Employee','Invitation','LeaveRequest','AuthSession','AuditEvent','PolicyDocument','AssistantDraft','LeavePolicy','LeaveNotification','SalaryStructure','PayrollRun','PayrollItem','Subscription','BillingEvent','AttendanceShift','Correction','Holiday','PersonnelDate','StaffFile','Equipment','Departure'))
+              ('Tenant','User','Department','Employee','Invitation','LeaveRequest','AuthSession','AuditEvent','PolicyDocument','AssistantDraft','LeavePolicy','LeaveNotification','SalaryStructure','PayrollRun','PayrollItem','Subscription','BillingEvent','AttendanceShift','Correction','Holiday','PersonnelDate','StaffFile','Equipment','Departure','Expense'))
           AS safe FROM pg_roles r WHERE r.rolname = current_user
       `;
       if (!role?.safe) throw new Error('Database must use a non-owner runtime role with enforced RLS');

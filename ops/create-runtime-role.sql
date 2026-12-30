@@ -19,3 +19,5 @@ GRANT SELECT, INSERT, UPDATE ("startedAt", "endedAt") ON "AttendanceShift" TO pe
 
 GRANT SELECT, INSERT, UPDATE ON "PersonnelDate","Equipment","Departure" TO peopleos_runtime;
 GRANT SELECT, INSERT, DELETE ON "StaffFile" TO peopleos_runtime;
+
+GRANT SELECT, INSERT, UPDATE ON "Expense" TO peopleos_runtime;

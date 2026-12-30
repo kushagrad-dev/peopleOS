@@ -435,3 +435,17 @@ model Departure {
   settlement Boolean @default(false)
   @@index([tenantId,employeeId])
 }
+
+model Expense {
+ id String @id @default(uuid()) @db.Uuid
+ tenantId String @db.Uuid
+ userId String @db.Uuid
+ description String
+ amount Int
+ spent DateTime @db.Date
+ receipt Bytes
+ status String @default("Pending")
+ reviewer String? @db.Uuid
+ reviewed DateTime?
+ @@index([tenantId,spent])
+}

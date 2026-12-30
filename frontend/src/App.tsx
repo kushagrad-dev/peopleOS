@@ -1,3 +1,4 @@
+import Desk from "./Desk";
 import Personnel from "./Personnel";
 import Operations from "./Operations";
 import Attendance from "./Attendance";
@@ -271,6 +272,7 @@ function App() {
             </div>
           )}
           <Attendance />
+          <Desk version={overviewVersion} />
           <Personnel hr={isHR} version={overviewVersion} />
           <Operations hr={isHR} review={canReview} version={overviewVersion} changed={() => { setImportVersion(v => v+1); setOverviewVersion(v => v+1); }} />
           <div id="leave" className="mt-8 space-y-4">

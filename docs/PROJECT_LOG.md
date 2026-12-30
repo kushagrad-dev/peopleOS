@@ -637,3 +637,7 @@ Raised proxy request allowance for multipart overhead while keeping the 2 MiB fi
 ## 2026-12-29 — docs: close lean Phase 2 after verification [skip ci]
 
 [Verification](https://github.com/kushagrad-dev/peopleOS/actions/runs/52572015071) passed at b56dcad2 on the phase2-employee-management branch. Both verify and docker-smoke succeeded, covering migrations, tests, builds, Chromium and container startup. Phase 2 includes private PDFs, editable printable offer and experience letters and internship certificates, probation/birthday/anniversary reminders, equipment allocation, resignation review and exit checklists. Use Records in the dashboard. Apply migrations and regenerate Prisma before use. Reminders are on-screen only. PDFs are stored in PostgreSQL with size and basic format checks, without malware scanning. HR must handle account revocation and final settlement separately. No merge or deployment.
+
+## 2026-12-30 — feat(phase3): founder metrics, receipt review and monthly CSV
+
+Daily IST attendance distinguishes missing punches from approved leave. Payroll and expenses use integer paise. Owners and admins review other users’ expenses. PDF receipts are private. Browser tests cover isolation and repeat decisions. CI pending.

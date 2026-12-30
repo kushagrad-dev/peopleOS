@@ -395,6 +395,18 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     await page.emulateMedia({media:'screen'});
     assert.equal((await fetch(api+'/'+fileRoute,{method:'DELETE',headers:{Authorization:'Bearer '+adminKey}})).status,200);
     assert.equal((await callOps(staffKey,fileRoute)).status,404);
+    const claim = new FormData();
+    claim.append('amount','42.50'); claim.append('description','Bus fare'); claim.append('spent',today);
+    claim.append('receipt',new Blob([sample]),'receipt.pdf');
+    const submitted = await fetch(api+'/desk/expenses',{method:'POST',headers:{Authorization:'Bearer '+staffKey},body:claim});
+    assert.equal(submitted.status,201);
+    const expenseRoute='desk/expenses/'+(await submitted.json()).id;
+    assert.equal((await callOps(otherKey,expenseRoute)).status,404);
+    assert.equal((await callOps(staffKey,expenseRoute,accept)).status,403);
+    assert.equal((await callOps(adminKey,expenseRoute,accept)).status,201);
+    assert.equal((await callOps(adminKey,expenseRoute,accept)).status,409);
+    await page.locator('#desk').getByText('Refresh desk').click();
+    await page.locator('#desk').getByText(/Bus fare/).waitFor();
     await managerContext.close();
     await isolated.close();
     await page.getByRole('button', { name: 'Sign out' }).click();
