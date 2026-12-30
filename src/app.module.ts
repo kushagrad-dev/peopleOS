@@ -1,3 +1,4 @@
+import { LaunchModule } from './modules/launch/launch.module';
 import { FounderModule } from './modules/founder/founder.module';
 import { PersonnelModule } from './modules/personnel/personnel.module';
 import { AttendanceModule } from './modules/attendance/attendance.module';
@@ -35,6 +36,7 @@ import { AuthModule } from './modules/auth/auth.module';
     AttendanceModule,
     PersonnelModule,
     FounderModule,
+    LaunchModule,
   ],
 })
 export class AppModule {}

@@ -645,3 +645,7 @@ Daily IST attendance distinguishes missing punches from approved leave. Payroll 
 ## 2026-12-30 — feat(phase4): personal leave answers, founder briefing and opt-in automation
 
 Phase 3 verified in run 52675648770. Personal balance questions use scoped leave data locally. Policy Q&A retains indexed retrieval. Optional AI drafts a closing from document type alone. Owners can opt into daily 09:00 IST digest delivery through operator configuration. No external services exercised. CI pending.
+
+## 2026-12-30 — feat(phase5): owner trials, test checkout, password recovery and workspace settings
+
+Phase 4 passed run 52675980320. Added workspace-scoped branding and feedback, single-use recovery with session revocation, one Growth trial per tenant and Stripe test checkout with explicit server reconciliation. Test key required. Real charges and unattended billing lifecycle are disabled. Provider calls unverified.

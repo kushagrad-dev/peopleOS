@@ -20,7 +20,10 @@ export async function usage(tx: Prisma.TransactionClient, tenantId: string) {
   const subscription = process.env.NODE_ENV === 'production' ? null : storedSubscription;
   const plan = subscription?.plan ?? SubscriptionPlan.STARTER;
   const status = subscription?.status ?? SubscriptionStatus.ACTIVE;
-  const entitlement = effectivePlan(plan, status);
+  const options=await tx.workspaceOption.findUnique({where:{tenantId},select:{trialEnd:true,paidThrough:true}});
+  const upgraded=[options?.trialEnd,options?.paidThrough].some(date=>date && date>new Date());
+  const base=effectivePlan(plan,status);
+  const entitlement=upgraded && base===SubscriptionPlan.STARTER ? SubscriptionPlan.GROWTH : base;
   return { plan, status, entitlement, seatsUsed, seatLimit: PLAN_LIMITS[entitlement], version: subscription?.version ?? 0 };
 }
 

@@ -449,3 +449,27 @@ model Expense {
  reviewed DateTime?
  @@index([tenantId,spent])
 }
+
+model WorkspaceOption {
+ tenantId String @id @db.Uuid
+ logo String?
+ trialEnd DateTime?
+ checkout String?
+ paidThrough DateTime?
+}
+
+model Feedback {
+ id String @id @default(uuid()) @db.Uuid
+ tenantId String @db.Uuid
+ userId String @db.Uuid
+ message String
+ created DateTime @default(now())
+}
+
+model Recovery {
+ tenantId String @db.Uuid
+ userId String @db.Uuid
+ digest String @unique
+ expires DateTime
+ @@id([tenantId,userId])
+}

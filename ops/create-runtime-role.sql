@@ -21,3 +21,7 @@ GRANT SELECT, INSERT, UPDATE ON "PersonnelDate","Equipment","Departure" TO peopl
 GRANT SELECT, INSERT, DELETE ON "StaffFile" TO peopleos_runtime;
 
 GRANT SELECT, INSERT, UPDATE ON "Expense" TO peopleos_runtime;
+
+GRANT SELECT, INSERT, UPDATE ON "WorkspaceOption" TO peopleos_runtime;
+GRANT SELECT, INSERT ON "Feedback" TO peopleos_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON "Recovery" TO peopleos_runtime;
