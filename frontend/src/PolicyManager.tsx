@@ -44,6 +44,19 @@ export default function PolicyManager({ onChanged }: { onChanged: () => void }) 
       <h3 className="font-semibold text-slate-900">Published policies</h3>
       <p className="mt-1 text-sm text-slate-500">Add employee-visible policy text only. Do not include private employee or payroll information.</p>
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+      <label className="block mt-4 text-sm">Import for review (PDF, Markdown or plain text)
+        <input className={field} type="file" disabled={busy} accept=".pdf,.txt,.md" onChange={async e=>{
+          const file=e.target.files?.[0];e.target.value="";
+          if(!file || (content && !window.confirm("Replace the draft text?")))return;
+          setBusy(true);setError("");
+          try{
+            const {readPolicy}=await import("./lib/policyImport");
+            setContent(await readPolicy(file));
+            if(!title)setTitle(file.name.replace(/\.[^.]+$/,"").slice(0,160));
+          }catch{setError("Use a text-based PDF, TXT or Markdown file up to 3 MB, 40 pages and 12,000 characters.")}
+          finally{setBusy(false)}
+        }}/>
+      </label>
       <form onSubmit={save} className="mt-4 space-y-3">
         <label className="block text-sm font-medium">Policy title
           <input className={field} required maxLength={160} value={title} onChange={e => setTitle(e.target.value)} />

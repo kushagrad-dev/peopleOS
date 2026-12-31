@@ -93,10 +93,24 @@ export class AssistantService {
     });
     const sources = result.policies.map(({ id, title, content, revision }) => ({ id, title, revision, excerpt: policyExcerpt(content, terms) }));
     if (!sources.length) return { answer: 'No matching published policy was found. Ask your HR team.', sources, mode: 'extractive' };
-    const generated = body.useModel && result.enabled ? await synthesize(body.question, sources) : null;
+    const useModel = body.useModel && result.enabled && modelConfigured();
+    const reserved = useModel && await this.prisma.inTenant(user.tenantId, async tx => {
+      const { tenantId, userId } = user;
+      const limit = Number(process.env.PEOPLEOS_AI_MONTHLY_LIMIT ?? 100);
+      if (!Number.isSafeInteger(limit) || limit < 1) return false;
+      await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id=${tenantId}::uuid AND "assistantAiEnabled" FOR UPDATE`;
+      if (!(await tx.tenant.findUnique({ where: { id: tenantId } }))?.assistantAiEnabled) return false;
+      const scope = { tenantId, entityType: 'AI_USAGE', action: 'REQUESTED' };
+      const now = new Date();
+      const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+      if (await tx.auditEvent.count({ where: { ...scope, createdAt: { gte: start } } }) >= limit) return false;
+      await tx.auditEvent.create({ data: { ...scope, actorId: userId, entityId: tenantId } });
+      return true;
+    });
+    const generated = reserved ? await synthesize(body.question, sources) : null;
     return {
       answer: generated ?? 'Relevant company policy excerpts are below. Check the source before acting.',
-      sources, mode: generated ? 'generated' : 'extractive',
+      sources, quotaReached: Boolean(useModel && !reserved), mode: generated ? 'generated' : 'extractive',
     };
   }
 

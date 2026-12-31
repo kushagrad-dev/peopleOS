@@ -599,3 +599,7 @@ Added profile records, onboarding and offboarding checklists, probation dates, p
 ## Phase 9 shift planning, attendance corrections and leave credits — 31 December 2026
 
 Added monthly employee and HR reports, scheduled shifts with overlap prevention, correction requests with HR review, and audited earned leave accrual and carryover posting. Extra hours compare worked and scheduled totals and exclude open shifts. HR initiates credits. Both builds, lint and integration passed including rejection of duplicate shifts, self-approval and duplicate monthly credits.
+
+## Phase 10 reviewed policy imports and assistant controls — 31 December 2026
+
+PDF, Markdown and text drafts are extracted locally before HR review. Added page-scoped question history, HR metrics CSV and an atomic monthly tenant limit on optional model requests. Both builds, lint and five assistant tests passed. AI stays off by default. No external provider credentials were configured. Live evaluation, semantic retrieval, provider cost reconciliation and generated management reports remain open.

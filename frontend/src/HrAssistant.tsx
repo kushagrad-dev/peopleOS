@@ -5,7 +5,7 @@ import api from "./lib/api";
 import PolicyManager from "./PolicyManager";
 
 type Evidence = { revision: number; id: string; title: string; excerpt: string };
-type Answer = { answer: string; sources: Evidence[]; mode: string };
+type Answer = { quotaReached?: boolean; answer: string; sources: Evidence[]; mode: string };
 type Settings = { enabled: boolean; configured: boolean };
 type Draft = { id: string; leaveType: string; startDate: string; endDate: string; reason: string; expiresAt: string };
 type Summary = { summary: { status: string; count: number }[] } | { employees: number; departments: number; pendingLeaves: number };
@@ -20,6 +20,7 @@ function errorText(error: unknown) {
 
 export default function HrAssistant({ role, onSubmitted }: { role: string; onSubmitted: () => void }) {
   const HR = ["OWNER", "ADMIN", "HR_MANAGER"].includes(role);
+  const [history,remember]=useState<{question:string;answer:Answer}[]>([]);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [settings, setSettings] = useState<Settings>({ enabled: false, configured: false });
@@ -47,7 +48,9 @@ export default function HrAssistant({ role, onSubmitted }: { role: string; onSub
     event.preventDefault();
     setAnswer(null);
     void run("ask", async () => {
-      setAnswer((await api.post<Answer>("/assistant/ask", { question: question.trim(), useModel })).data);
+      const reply=(await api.post<Answer>("/assistant/ask", { question: question.trim(), useModel })).data;
+      setAnswer(reply);setUseModel(false);
+      remember(old=>[{question,answer:reply},...old].slice(0,15));
     });
   }
   function read(kind: "my-leave" | "team-summary") {
@@ -91,13 +94,24 @@ export default function HrAssistant({ role, onSubmitted }: { role: string; onSub
         {settings.enabled && settings.configured && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={useModel} onChange={e => setUseModel(e.target.checked)} /> Use external AI summary for this question (avoid private information)</label>}
         <button disabled={!!busy} className={button}>{busy === "ask" ? "Searching..." : "Ask HR assistant"}</button>
       </form>
+      {!!history.length&&<details className="text-sm"><summary>Recent questions on this page</summary>
+        {history.map((row,i)=><button className="block py-2 text-left underline" type="button" key={i} onClick={()=>{setQuestion(row.question);setAnswer(row.answer)}}>{row.question}</button>)}
+        <button type="button" onClick={()=>{remember([]);setAnswer(null);setQuestion("")}}>Clear history</button></details>}
       {answer && <div aria-live="polite" className="space-y-3 rounded-xl bg-slate-50 p-4">
         <p className="text-xs font-medium text-indigo-700">{answer.mode === "generated" ? "AI-generated summary — verify against sources" : "Policy search — source excerpts"}</p>
+        {answer.quotaReached&&<p>Monthly AI limit reached. Showing policy excerpts.</p>}
         <p className="whitespace-pre-wrap text-sm text-slate-800">{answer.answer}</p>
         {answer.sources.map(source => <article key={source.id} className="rounded-lg border border-slate-200 bg-white p-3"><h3 className="font-medium text-slate-900">{source.title}</h3><small>Revision {source.revision}</small><p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{source.excerpt}</p></article>)}
       </div>}
       <div className="flex flex-wrap gap-2">
         <button type="button" className={secondary} disabled={!!busy} onClick={() => read("my-leave")}>My leave summary</button>
+        {HR && <button className={secondary} disabled={!!busy} type="button" onClick={()=>run("report", async()=>{
+          const {data}=await api.get<Summary>("/assistant/team-summary");
+          const content=Object.entries(data).map(([key,value])=>key+","+value).join("\n");
+          const link=document.createElement("a");
+          link.href=URL.createObjectURL(new Blob(["Metric,Count\n"+content],{type:"text/csv"}));
+          link.download="hr-summary.csv";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+        })}>Export HR summary</button>}
         {HR && <button type="button" className={secondary} disabled={!!busy} onClick={() => read("team-summary")}>Team summary</button>}
       </div>
       {summary && <dl className="grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-3">
