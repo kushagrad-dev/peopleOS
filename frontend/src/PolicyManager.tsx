@@ -12,6 +12,7 @@ export default function PolicyManager({ onChanged }: { onChanged: () => void }) 
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   async function load(signal?: AbortSignal) {
     try { setPolicies((await api.get<{ policies: Policy[] }>("/assistant/policies", { signal })).data.policies); }
@@ -44,6 +45,8 @@ export default function PolicyManager({ onChanged }: { onChanged: () => void }) 
       <h3 className="font-semibold text-slate-900">Published policies</h3>
       <p className="mt-1 text-sm text-slate-500">Add employee-visible policy text only. Do not include private employee or payroll information.</p>
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+      <p className="text-sm mt-2">Up to five scanned PDF pages can be read in English on this device. Verify each page before publishing.</p>
+      {progress && <p role="status">{progress}</p>}
       <label className="block mt-4 text-sm">Import for review (PDF, Markdown or plain text)
         <input className={field} type="file" disabled={busy} accept=".pdf,.txt,.md" onChange={async e=>{
           const file=e.target.files?.[0];e.target.value="";
@@ -51,18 +54,18 @@ export default function PolicyManager({ onChanged }: { onChanged: () => void }) 
           setBusy(true);setError("");
           try{
             const {readPolicy}=await import("./lib/policyImport");
-            setContent(await readPolicy(file));
+            setContent(await readPolicy(file,setProgress));
             if(!title)setTitle(file.name.replace(/\.[^.]+$/,"").slice(0,160));
-          }catch{setError("Use a text-based PDF, TXT or Markdown file up to 3 MB, 40 pages and 12,000 characters.")}
-          finally{setBusy(false)}
+          }catch{setError("Use a readable PDF, TXT or Markdown file up to 3 MB, 40 pages and 12,000 characters.")}
+          finally{setProgress("");setBusy(false)}
         }}/>
       </label>
       <form onSubmit={save} className="mt-4 space-y-3">
         <label className="block text-sm font-medium">Policy title
-          <input className={field} required maxLength={160} value={title} onChange={e => setTitle(e.target.value)} />
+          <input disabled={busy} className={field} required maxLength={160} value={title} onChange={e => setTitle(e.target.value)} />
         </label>
         <label className="block text-sm font-medium">Policy text
-          <textarea className={field} rows={5} required maxLength={12000} value={content} onChange={e => setContent(e.target.value)} />
+          <textarea disabled={busy} className={field} rows={5} required maxLength={12000} value={content} onChange={e => setContent(e.target.value)} />
         </label>
         <div className="flex gap-2">
           <button disabled={busy} className="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{editing ? "Save policy changes" : "Publish policy"}</button>

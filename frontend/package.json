@@ -4,6 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "predev": "node prepare-ocr.mjs",
+    "prebuild": "node prepare-ocr.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
@@ -11,6 +13,7 @@
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "@tesseract.js-data/eng": "1.0.0",
     "axios": "^1.23.0",
     "framer-motion": "^15.0.3",
     "lucide-react": "^1.96.0",
@@ -18,7 +21,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8",
-    "tailwindcss": "^4.3.5"
+    "tailwindcss": "^4.3.5",
+    "tesseract.js": "6.0.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

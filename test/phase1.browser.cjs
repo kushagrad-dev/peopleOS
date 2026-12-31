@@ -136,6 +136,24 @@ test(engine + ' session, employee core and HR assistant regression', { timeout: 
     // The policy library is published by an HR role and read by an invited employee.
     await visit(page, 'assistant');
     const assistant = page.locator('#assistant');
+    if (engine === 'chromium') {
+      const scan = await context.newPage();
+      await scan.setContent('<canvas width="740" height="260"></canvas>');
+      await scan.evaluate(() => {
+        const canvas = document.querySelector('canvas').getContext('2d');
+        canvas.fillStyle = 'white';
+        canvas.fillRect(0, 0, 740, 260);
+        canvas.fillStyle = 'black';
+        canvas.font = '36px Arial';
+        canvas.fillText('Synthetic policy review', 40, 100);
+        canvas.fillText('Our office opens on Monday.', 40, 165);
+      });
+      const buffer = await scan.pdf({printBackground:true});
+      await scan.close();
+      await assistant.locator('input[accept*=".pdf"]').setInputFiles({name:'scan.pdf',mimeType:'application/pdf',buffer});
+      await page.waitForFunction(() => Array.from(document.querySelectorAll('textarea')).some(
+        item => /policy review/i.test(item.value)), undefined, {timeout:25000});
+    }
     await assistant.getByLabel('Policy title').fill('Browser volunteering');
     await assistant.getByLabel('Policy text').fill('Employees may request two days for volunteering.');
     await assistant.getByRole('button', { name: 'Publish policy' }).click();

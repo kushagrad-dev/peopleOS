@@ -639,3 +639,7 @@ Added time-limited PDF parsing in worker threads for uploads and downloads, stat
 ## Add regional calendars, opt-in monthly credits and scheduled reminders — 1 January 2027
 
 Added versioned regional calendars with workspace fallback, employee assignments and annual opt-in rules for earned leave. A 15-minute worker checks eligible scopes using the restricted database role. It shares the daily digest claim with sign-in and releases it on failed delivery. Exit stops further credits. Test coverage includes concurrent credit and reminder workers, disabling rules, regional holiday charging and browser shift edits. Chrome and the extended isolated database suite passed, with 600 overview requests at concurrency five and a 47 ms p95 on this machine.
+
+## Read English policy scans on device before HR publication — 1 January 2027
+
+Bundled the English model and worker locally. WebAssembly execution is scoped to the worker response. Import extracts up to five image-only pages in a PDF and leaves text in the HR review form. Verified a synthetic canvas PDF through the deployed HTTPS release and the Chromium regression. Build, lint and dependency checks passed. OCR can make transcription errors, particularly on mixed layouts.
