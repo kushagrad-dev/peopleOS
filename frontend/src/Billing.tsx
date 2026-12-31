@@ -4,6 +4,7 @@ import api from "./lib/api";
 
 type Plan = "STARTER" | "GROWTH" | "SCALE";
 type Summary = {
+  testCheckout: boolean; hasCustomer: boolean;
   plan: Plan; entitlement: Plan; status: string; seatsUsed: number; seatLimit: number;
   sandboxEnabled: boolean; plans: { plan: Plan; seatLimit: number }[];
 };
@@ -23,6 +24,15 @@ export default function Billing({ canChange, version, onChanged }: { canChange: 
     return () => { active = false; };
   }, [version]);
 
+  async function hosted(plan?:Plan){
+    setBusy(true);setError("");
+    try{
+      const {data}=await api.post("/billing/provider/"+(plan?"checkout":"portal"),plan?{plan}:{});
+      const target=new URL(data.url);
+      if(!["https://billing.stripe.com","https://checkout.stripe.com"].includes(target.origin))throw new Error();
+      window.location.assign(target.href);
+    }catch{setError("Could not open test billing. Try the subscription portal.");setBusy(false)}
+  }
   async function select(plan: Plan) {
     setBusy(true);
     setError("");
@@ -56,9 +66,11 @@ export default function Billing({ canChange, version, onChanged }: { canChange: 
           <p className="text-2xl font-semibold tabular-nums">{seatLimit} <span className="text-sm font-normal text-slate-600">seats</span></p>
           {summary.entitlement === plan ? <p className="text-sm font-medium text-indigo-700">Current entitlement</p> :
             canChange && summary.sandboxEnabled && <button disabled={busy} onClick={() => void select(plan)} className="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white disabled:opacity-50">Select {names[plan]}</button>}
+          {summary.testCheckout&&canChange&&plan!=="STARTER"&&summary.entitlement==="STARTER"&&<button disabled={busy} className="action-button" onClick={()=>hosted(plan)}>Test checkout</button>}
         </article>)}
       </div>
-      <p className="text-sm text-slate-500">{summary.sandboxEnabled ? "Demo plans only. No charges or real payments." : "Live billing is not connected. Plan changes are unavailable."}</p>
+      {summary.testCheckout&&summary.hasCustomer&&canChange&&<button className="action-button" disabled={busy} onClick={()=>hosted()}>Manage test subscription and invoices</button>}
+      <p className="text-sm text-slate-500">{summary.testCheckout?"Stripe test mode. No real charges.":summary.sandboxEnabled ? "Demo plans only. No charges or real payments." : "Live billing is not connected. Plan changes are unavailable."}</p>
     </>}
   </section>;
 }

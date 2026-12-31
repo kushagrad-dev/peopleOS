@@ -611,3 +611,7 @@ Added calendar-day base proration, one-time bonus, reimbursement, manual deducti
 ## Phase 12 local email delivery and account recovery — 31 December 2026
 
 Added invitation delivery, email preferences, leave decision messages, sign-in reminders, expiring one-use password reset codes and session invalidation. Local SMTP captures synthetic mail in a loopback Mailpit inbox. Verified account reset, code replay rejection and old-session invalidation using a disposable mailbox and database. No external messages sent. External SMTP, delivery retries and scheduled reminders remain open.
+
+## Phase 13 gated Stripe test billing and dependency updates — 31 December 2026
+
+Added optional hosted test checkout, customer portal, trial duration and verified subscription event handling. Server configuration selects price IDs, verifies customers and reloads provider state. No provider keys were configured. Live billing, final pricing, refunds, provider acceptance and a platform-wide admin UI remain open. Updated the package locks and Prisma configuration dependencies. Both npm audits reported zero findings. Both builds, frontend lint, 62 tests and the real API suite passed.

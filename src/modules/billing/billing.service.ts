@@ -1,3 +1,4 @@
+import { providerConfig } from './provider-config';
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, Role, SubscriptionPlan, SubscriptionStatus } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
@@ -24,6 +25,8 @@ export class BillingService {
     if (![Role.OWNER, Role.ADMIN].some(role => role === user.role)) throw new ForbiddenException('Billing management requires owner or admin access');
     return this.prisma.inTenant(user.tenantId, async tx => ({
       ...await usage(tx, user.tenantId), sandboxEnabled: sandboxEnabled(),
+      testCheckout: !!providerConfig(),
+      hasCustomer: !!(await tx.subscription.findUnique({where:{tenantId:user.tenantId},select:{providerCustomer:true}}))?.providerCustomer,
       plans: Object.entries(PLAN_LIMITS).map(([plan, seatLimit]) => ({ plan, seatLimit })),
     }));
   }

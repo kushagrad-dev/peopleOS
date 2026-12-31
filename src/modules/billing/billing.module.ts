@@ -1,3 +1,4 @@
+import { ProviderController } from './provider';
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../../prisma/prisma.module';
 import { AuthModule } from '../auth/auth.module';
@@ -6,7 +7,7 @@ import { BillingService } from './billing.service';
 
 @Module({
   imports: [PrismaModule, AuthModule],
-  controllers: [BillingController],
+  controllers: [BillingController, ProviderController],
   providers: [BillingService],
 })
 export class BillingModule {}

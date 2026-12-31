@@ -354,6 +354,10 @@ enum SubscriptionStatus {
 }
 
 model Subscription {
+  providerCustomer String? @unique
+  providerSubscription String? @unique
+  trialEnd DateTime?
+  checkoutKey String?
   tenantId String @id @db.Uuid
   plan SubscriptionPlan @default(STARTER)
   status SubscriptionStatus @default(ACTIVE)

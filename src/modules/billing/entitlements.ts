@@ -1,3 +1,4 @@
+import { providerConfig } from './provider-config';
 import { ConflictException } from '@nestjs/common';
 import { EmployeeStatus, Prisma, SubscriptionPlan, SubscriptionStatus } from '@prisma/client';
 
@@ -24,7 +25,7 @@ export async function usage(tx: Prisma.TransactionClient, tenantId: string) {
   ]);
   const seatsUsed = occupied + pending[0].count;
   // Synthetic entitlements must never activate a live paid plan.
-  const subscription = process.env.NODE_ENV === 'production' ? null : storedSubscription;
+  const subscription = storedSubscription?.providerSubscription ? (providerConfig() ? storedSubscription : null) : process.env.NODE_ENV === 'production' ? null : storedSubscription;
   const plan = subscription?.plan ?? SubscriptionPlan.STARTER;
   const status = subscription?.status ?? SubscriptionStatus.ACTIVE;
   const entitlement = effectivePlan(plan, status);

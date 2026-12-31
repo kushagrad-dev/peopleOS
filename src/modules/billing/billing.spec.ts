@@ -33,3 +33,20 @@ describe('billing sandbox and seat entitlement', () => {
     } finally { process.env = old; }
   });
 });
+
+import { statusOf } from './provider';
+import { providerConfig } from './provider-config';
+it('does not grant active access to paused or unpaid subscriptions',()=>{
+  expect(statusOf('trialing')).toBe('ACTIVE');
+  expect(statusOf('canceled')).toBe('CANCELLED');
+  for (const state of ['unpaid','paused','past_due','unknown'])expect(statusOf(state)).toBe('PAST_DUE');
+});
+it('ignores live credentials for the test checkout',()=>{
+ const saved=process.env;
+ try{
+ process.env={...saved,STRIPE_SECRET_KEY:'sk_live_placeholder',STRIPE_WEBHOOK_SECRET:'whsec_test',STRIPE_RETURN_ORIGIN:'https://example.test',FRONTEND_ORIGINS:'https://example.test',STRIPE_GROWTH_PRICE:'price_a',STRIPE_SCALE_PRICE:'price_b',BILLING_SANDBOX_ENABLED:'false'};
+ expect(providerConfig()).toBeNull();
+ process.env.STRIPE_SECRET_KEY='sk_test_placeholder';
+ expect(providerConfig()?.prices.GROWTH).toBe('price_a');
+ }finally{process.env=saved}
+});
