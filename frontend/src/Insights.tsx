@@ -10,7 +10,7 @@ export type Person = {
   status: string;
   jobTitle: string | null;
   department: { name: string } | null;
-  manager: { fullName: string } | null;
+  manager: { id: string; fullName: string } | null;
 };
 
 export function Tools({
@@ -167,6 +167,12 @@ export function Insights({
             ))}
         </ul>
       )}
+    {hr && mode === "Managers" && <details className="mt-5 text-sm"><summary>Reporting structure</summary>
+      {[...new Set(people.map(p=>p.manager?.id))].map(id=>
+        <div key={id??"unassigned"} className="mt-3"><strong>{people.find(p=>p.manager?.id===id)?.manager?.fullName??"No manager"}</strong>
+          <ul className="ml-3 border-l pl-4">{people.filter(p=>p.manager?.id===id).map(p=><li key={p.id}><a className="text-indigo-700" href={"#people/"+p.id}>{p.fullName} · {p.employeeCode}</a></li>)}</ul>
+        </div>)}
+    </details>}
     </section>
   );
 }

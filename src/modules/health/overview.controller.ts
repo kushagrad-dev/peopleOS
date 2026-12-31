@@ -25,7 +25,7 @@ export class OverviewController {
       const directory = hr ? await tx.employee.findMany({
         where: { tenantId, archivedAt: null }, orderBy: { fullName: 'asc' },
         select: { id: true, fullName: true, employeeCode: true, status: true, jobTitle: true,
-          department: { select: { name: true } }, manager: { select: { fullName: true } } },
+          department: { select: { name: true } }, manager: { select: { id: true, fullName: true } } },
       }) : [];
       const leaveCounts = await tx.leaveRequest.groupBy({ by: ['status'], where, _count: true });
       return {

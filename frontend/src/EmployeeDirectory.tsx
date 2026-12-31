@@ -1,4 +1,5 @@
 import { useInitialRequest } from "./lib/useInitialRequest";
+import Records from "./Records";
 import EmployeeLeaveBalances from "./EmployeeLeaveBalances";
 import Disclosure from "./Disclosure";
 import EmployeeStatusEditor from "./EmployeeStatusEditor";
@@ -231,6 +232,15 @@ export default function EmployeeDirectory({
           </select>
         </label>
       </div>
+      {selected && employees.filter(person => person.id === selected).map(person =>
+        <article key={person.id} className="panel space-y-2">
+          <a className="text-indigo-700 float-right" href="#people">Close profile</a>
+          <h2 className="text-xl font-bold">{person.fullName}</h2>
+          <p>{person.employeeCode} · {person.status} · {person.jobTitle}</p>
+          <p>{person.workEmail}</p>
+          <p>{departments.find(x => x.id===person.departmentId)?.name ?? "No department"} · Joined {person.joiningDate?.slice(0,10) ?? "—"}</p>
+          <Records employeeId={person.id} />
+        </article>)}
       {loading ? (
         <p className="mt-4 text-sm text-slate-500">Loading employees...</p>
       ) : error ? (
@@ -265,6 +275,7 @@ export default function EmployeeDirectory({
                 </p>
               </div>
               <div className="flex gap-2">
+              {!showArchived && <a className="rounded-lg border px-3 py-1.5 text-sm" href={"#people/"+employee.id}>Profile</a>}
               {!showArchived && <button
                 type="button"
                 onClick={() => startEdit(employee)}
@@ -414,14 +425,6 @@ export default function EmployeeDirectory({
         />
         </>
       )}
-      {selected && employees.filter(person => person.id === selected).map(person =>
-        <article key={person.id} className="panel space-y-2">
-          <a className="text-indigo-700 float-right" href="#people">Close profile</a>
-          <h2 className="text-xl font-bold">{person.fullName}</h2>
-          <p>{person.employeeCode} · {person.status} · {person.jobTitle}</p>
-          <p>{person.workEmail}</p>
-          <p>{departments.find(x => x.id===person.departmentId)?.name ?? "No department"} · Joined {person.joiningDate?.slice(0,10) ?? "—"}</p>
-        </article>)}
       {!error && (
         <DepartmentManager
           departments={departments}

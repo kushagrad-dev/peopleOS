@@ -591,3 +591,7 @@ Upgraded the running peopleos-release stack to b6c2cdb. All 13 migrations comple
 ## Phase 7 dashboard, workspace search and dark theme — 31 December 2026
 
 Added role-filtered workspace search, department, manager and leave breakdowns, linked employee details, persistent workspace theme and cancellable initial data requests. Both builds and frontend lint passed with zero warnings. Browser regression and accessibility checks follow after the workflow pages are integrated.
+
+## Phase 8 employee lifecycle records and private files — 31 December 2026
+
+Added profile records, onboarding and offboarding checklists, probation dates, performance review notes, HR-only document storage, offer and experience letter drafts, and grouped reporting lines. Built API and client, passed lint and verified database isolation, role permissions, checklist completion and multipart upload. Files are limited to 768 KB with a PDF signature check. Malware scanning and approved letter templates remain launch work.

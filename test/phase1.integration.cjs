@@ -83,6 +83,21 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     await post('/time/calendar/2030', { revision: 1, workingDays: [0,1,2,3,4,5,6], holidays: [] });
     const balanceAfterEdit = await get('/leaves/balances/my?year=2030');
     assert.equal(balanceAfterEdit.balances.find(b => b.leaveType === 'CASUAL').pendingDays, 3);
+    const records = '/employees/' + leave.leave.employeeId + '/records';
+    const onboarding = { kind: 'Onboarding', title: 'Start', notes: 'Synthetic' };
+    assert.equal((await post(records, onboarding)).created, 3);
+    await post(records, onboarding, 409);
+    const [task] = await get(records);
+    await post(records + '/' + task.id + '/complete');
+    assert.equal((await get(records)).filter(r => r.completedAt).length, 1);
+    const upload = new FormData();
+    upload.set('kind', 'Document');
+    upload.set('title', 'Synthetic PDF');
+    upload.set('notes', 'Restricted');
+    upload.set('file', new Blob(['%PDF-1.4\n%%EOF']), 'sample.pdf');
+    const uploaded = await fetch(base + records, { method: 'POST', headers: { Authorization: 'Bearer ' + extra.token }, body: upload });
+    assert.equal(uploaded.status, 201);
+    assert.equal((await get(records))[0].file, undefined);
     const allocationPath = '/leaves/balances/employee/' + leave.leave.employeeId;
     const allocation = { year: 2030, leaveType: 'CASUAL', allowanceDays: 6 };
     await post(allocationPath, allocation);
@@ -195,6 +210,8 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
 
     // Phase 4: policy evidence, role checks, tenant isolation and explicit confirmation.
     const employeeToken = employee.data.accessToken;
+    await request(records, { token: employeeToken, expected: 403 });
+    assert.deepEqual((await request(records, { token: b.token })).data, []);
     const policy = (await request('/assistant/policies', { method: 'POST', expected: 201, token: a.token,
       body: { title: 'Volunteer leave', content: 'Volunteer leave may be requested for two days.' } })).data.policy;
     const evidence = (await request('/assistant/ask', { method: 'POST', expected: 201, token: employeeToken,

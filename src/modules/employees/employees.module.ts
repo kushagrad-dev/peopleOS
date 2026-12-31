@@ -1,3 +1,4 @@
+import { RecordsController } from './records.controller';
 import { TransferController } from './transfer.controller';
 
 import { Module } from '@nestjs/common';
@@ -7,6 +8,6 @@ import { AuthModule } from '../auth/auth.module';
 
 @Module({
   imports: [PrismaModule, AuthModule],
-  controllers: [TransferController, EmployeesController],
+  controllers: [RecordsController, TransferController, EmployeesController],
 })
 export class EmployeesModule {}

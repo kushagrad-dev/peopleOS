@@ -145,3 +145,9 @@ button:disabled {
 .workspace[data-theme="dark"] :is(.bg-indigo-700,.hover\:bg-indigo-700:hover) {background:#5046c7}
 .workspace[data-theme="dark"] :is(.text-red-700,.text-red-800):not(.bg-red-50) {color:#ffacb3}
 .workspace[data-theme="dark"] :is(input,select,textarea,dialog) { background:#172239;color:#eef2ff }
+.work-form {display:grid;gap:1rem;align-items:end;font-size:.875rem}
+@media(min-width:640px){.work-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.work-form label{display:grid;gap:.35rem;font-weight:500}
+.work-form :is(input,select,textarea){border:1px solid var(--color-slate-300);padding:.55rem;border-radius:.5rem;width:100%;font-weight:400}
+.work-form button,.action-button{background:#5046c7;color:white;border-radius:.5rem;padding:.6rem 1rem;font-size:.875rem;font-weight:500}
+.work-form button:disabled,.action-button:disabled{opacity:.6}
