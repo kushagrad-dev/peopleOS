@@ -111,6 +111,7 @@ model Department {
 }
 
 model Employee {
+  timePlans TimePlan[]
   records EmployeeRecord[]
   allowances EmployeeAllowance[]
   shifts Attendance[]
@@ -416,4 +417,17 @@ model EmployeeRecord {
   file Bytes?
   createdAt DateTime @default(now())
   @@index([tenantId, employeeId, createdAt])
+}
+
+model TimePlan {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @db.Uuid
+  employeeId String @db.Uuid
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Cascade)
+  start DateTime
+  end DateTime
+  attendanceId String? @db.Uuid
+  reason String
+  status String
+  @@index([tenantId, start])
 }

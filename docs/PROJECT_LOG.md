@@ -595,3 +595,7 @@ Added role-filtered workspace search, department, manager and leave breakdowns, 
 ## Phase 8 employee lifecycle records and private files — 31 December 2026
 
 Added profile records, onboarding and offboarding checklists, probation dates, performance review notes, HR-only document storage, offer and experience letter drafts, and grouped reporting lines. Built API and client, passed lint and verified database isolation, role permissions, checklist completion and multipart upload. Files are limited to 768 KB with a PDF signature check. Malware scanning and approved letter templates remain launch work.
+
+## Phase 9 shift planning, attendance corrections and leave credits — 31 December 2026
+
+Added monthly employee and HR reports, scheduled shifts with overlap prevention, correction requests with HR review, and audited earned leave accrual and carryover posting. Extra hours compare worked and scheduled totals and exclude open shifts. HR initiates credits. Both builds, lint and integration passed including rejection of duplicate shifts, self-approval and duplicate monthly credits.

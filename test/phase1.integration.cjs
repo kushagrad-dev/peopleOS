@@ -83,6 +83,16 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     await post('/time/calendar/2030', { revision: 1, workingDays: [0,1,2,3,4,5,6], holidays: [] });
     const balanceAfterEdit = await get('/leaves/balances/my?year=2030');
     assert.equal(balanceAfterEdit.balances.find(b => b.leaveType === 'CASUAL').pendingDays, 3);
+    const schedule = {employeeId: leave.leave.employeeId, start:'2030-02-04T08:00:00Z',end:'2030-02-04T16:00:00Z', reason:'Day'};
+    await post('/planning/shift',schedule);
+    await post('/planning/shift',schedule,409);
+    assert.equal((await get('/planning/2030-02'))[0].scheduled + (await get('/planning/2030-02'))[1].scheduled,480);
+    const correction = await post('/planning/correction/'+shift.id, {start:'2025-02-01T07:00:00Z',end:'2025-02-01T08:00:00Z',reason:'Correction'});
+    await post('/planning/review/'+correction.id,{status:'APPROVED'},404);
+    await request('/leaves/policies',{method:'PATCH',token:extra.token,body:{year:2030,leaveType:'EARNED',allowanceDays:4}});
+    const credit = {employeeId:leave.leave.employeeId,year:2030,month:3,days:2};
+    assert.equal((await post('/planning/credit',credit)).allowanceDays,6);
+    await post('/planning/credit',credit,409);
     const records = '/employees/' + leave.leave.employeeId + '/records';
     const onboarding = { kind: 'Onboarding', title: 'Start', notes: 'Synthetic' };
     assert.equal((await post(records, onboarding)).created, 3);

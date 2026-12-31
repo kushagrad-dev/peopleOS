@@ -1,3 +1,4 @@
+import Planning from "./Planning";
 import { motion } from "framer-motion";
 import { useMotionEffects } from "./lib/motion";
 import { useState, useEffect } from "react";
@@ -286,6 +287,7 @@ export default function Time({ edit, team }: { edit: boolean; team: boolean }) {
           <History shifts={mine.shifts} />
         </section>
       )}
+      <Planning edit={edit} key={version} />
       {team && (
         <section className={card}>
           <div className="flex justify-between">
