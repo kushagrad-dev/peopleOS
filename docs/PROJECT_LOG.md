@@ -631,3 +631,7 @@ Upgraded the HTTPS release to 19 migrations. Verified sign-in, nine pages at 375
 ## Suspend linked accounts on exit and add audited shift changes — 1 January 2027
 
 Offboarding now revokes active sessions, clears reset codes and stops email notices. Owners can reactivate accounts suspended by this workflow, while prior manual suspensions remain in force. Added revision checks, overlap checks and cancellation history to monthly schedules. Both builds, frontend lint, 62 unit tests and the isolated database workflow passed. The initial test attempted a status change after owner logout and correctly received 401. The revised test verifies offboarding before logout.
+
+## Screen employee PDFs and automate defensive release checks — 1 January 2027
+
+Added time-limited PDF parsing in worker threads for uploads and downloads, static PDF restrictions, stricter browser headers, least-privilege database startup checks and a read-only API container. Added npm run security:check and weekly CI configuration. Builds, lint, 62 unit tests, database and file integration tests and both dependency checks passed locally. PDF screening is a format policy, not antivirus. Hosted CI and the deployed checks are tracked separately.

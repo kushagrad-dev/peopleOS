@@ -4,6 +4,7 @@
   "private": true,
   "description": "AI-first Virtual HR SaaS for startups",
   "scripts": {
+    "security:check": "node ops/security-check.cjs",
     "start:dev": "nest start --watch",
     "start": "node dist/main.js",
     "build": "nest build",
@@ -27,6 +28,7 @@
     "otpauth": "^9.6.0",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
+    "pdf-lib": "1.17.1",
     "pdfkit": "^0.21.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",

@@ -15,7 +15,8 @@ export class PrismaService
     await this.$connect();
     if (process.env.NODE_ENV === 'production') {
       const [role] = await this.$queryRaw<{ safe: boolean }[]>`
-        SELECT NOT (r.rolsuper OR r.rolbypassrls)
+        SELECT NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication)
+          AND NOT has_table_privilege(current_user, '"AuditEvent"', 'UPDATE,DELETE,TRUNCATE')
           AND (SELECT count(*) = 23 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity
             AND NOT pg_has_role(current_user, c.relowner, 'MEMBER'))
             FROM pg_class c JOIN pg_namespace n ON c.relnamespace = n.oid

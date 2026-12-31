@@ -105,7 +105,7 @@ export default function Records({ employeeId }: { employeeId: string }) {
         </label>
         {kind === "Document" && (
           <label>
-            PDF up to 768 KB
+            Static PDF up to 768 KB and 100 pages. Remove links, forms and password protection.
             <input name="file" type="file" accept=".pdf" required />
           </label>
         )}

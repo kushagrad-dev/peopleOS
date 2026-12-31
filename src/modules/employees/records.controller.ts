@@ -13,6 +13,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from "@nestjs/common";
+import { screenPdf } from "./pdf-screen";
 import { FileInterceptor } from "@nestjs/platform-express";
 import {
   IsDateString,
@@ -118,6 +119,7 @@ export class RecordsController {
         : !!file
     )
       throw new BadRequestException("Attach a PDF only for a document");
+    if (file) await screenPdf(file.buffer);
     if (kind === "Probation" && !input.due)
       throw new BadRequestException("Choose a review date");
     const due = input.due ? new Date(input.due) : null;
@@ -185,7 +187,10 @@ export class RecordsController {
       type: "application/pdf",
       disposition: 'attachment; filename="employee-record.pdf"',
     };
-    if (row.file) return new StreamableFile(row.file, opts);
+    if (row.file) {
+      await screenPdf(row.file);
+      return new StreamableFile(row.file, opts);
+    }
     const doc = new PDFDocument({ size: "A4" });
     doc
       .fontSize(18)
