@@ -1,3 +1,4 @@
+import { recordHttp } from './metrics';
 import { NestFactory } from '@nestjs/core';
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, ValidationPipe } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
@@ -38,6 +39,7 @@ async function bootstrap() {
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('Cache-Control', 'no-store');
     res.on('finish', () => {
+      recordHttp(res.statusCode,(Date.now()-started)/1000);
       if (process.env.NODE_ENV !== 'test') console.log(JSON.stringify({
         event: 'http_request', requestId: id, method: req.method, route: req.route?.path ?? 'unmatched',
         status: res.statusCode, durationMs: Date.now() - started,

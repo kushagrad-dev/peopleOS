@@ -24,10 +24,10 @@ if (process.argv.includes('--local')) {
   }
   console.log(run('node','ops/audit-check.cjs'));
   check(run('docker','inspect','--format','{{.State.Health.Status}}','peopleos-release-scanner-1').trim()==='healthy','Scanner health');
-  const names = ['api','web','db','mail','backup','scanner'].map(service => 'peopleos-release-' + service + '-1');
+  const names = ['api','web','db','mail','backup','scanner','prometheus','grafana'].map(service => 'peopleos-release-' + service + '-1');
   const ports = JSON.parse('[' + run('docker','inspect','--format','{{json .NetworkSettings.Ports}}',...names).trim().split('\n').join(',') + ']');
   check(ports.every((map, i) => Object.values(map).flat().filter(Boolean).every(binding =>
-    [1,3].includes(i) && binding.HostIp === '127.0.0.1')), 'Only web and test inbox published on loopback');
+    [1,3,7].includes(i) && binding.HostIp === '127.0.0.1')), 'Only web, Grafana and test inbox published on loopback');
   check(run('docker','inspect','--format','{{.Config.User}} {{.HostConfig.ReadonlyRootfs}}',names[0]).trim() === 'node true', 'Non-root read-only API');
   const headers = path => run('curl','--max-time','8','--cacert','.env.local-stack/local.crt','-fsS','-D','-','-o','/dev/null','https://localhost:8443'+path).toLowerCase();
   const web = headers('/');

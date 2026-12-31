@@ -1,0 +1,22 @@
+groups:
+  - name: peopleos
+    rules:
+      - alert: ApiDown
+        expr: up{job="peopleos"} == 0
+        for: 2m
+      - alert: BackupOverdue
+        expr: time() - peopleos_backup_timestamp > 90000 or absent(peopleos_backup_timestamp)
+        for: 5m
+      - alert: JobIndexStale
+        expr: time() - peopleos_jobs_index_timestamp > 2100 or absent(peopleos_jobs_index_timestamp)
+        for: 5m
+      - alert: ElevatedErrors
+        expr: increase(peopleos_http_errors_total[15m]) >= 3
+      - alert: SlowApi
+        expr: histogram_quantile(0.95, rate(peopleos_latency_seconds_bucket[5m])) > 2
+        for: 5m
+      - alert: JobFailures
+        expr: increase(peopleos_failed_jobs_total[15m]) > 0
+      - alert: DatabaseGrowth
+        expr: peopleos_database_bytes > 10737418240
+        for: 15m

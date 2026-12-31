@@ -1,3 +1,4 @@
+import { failedJob } from "../../metrics";
 import { createTransport } from "nodemailer";
 import { PrismaService } from "../../prisma/prisma.services";
 
@@ -16,6 +17,7 @@ export async function deliver(email: string, subject: string, text: string) {
     });
     return receipt.accepted.length > 0;
   } catch {
+    failedJob();
     console.warn("PeopleOS email delivery failed");
     return false;
   }

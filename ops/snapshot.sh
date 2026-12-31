@@ -14,6 +14,7 @@ save() {
   crypt --decrypt "$target.tmp" | pg_restore --list >/dev/null
   mv "$target.tmp" "$target"
   find /snapshots -type f -name 'peopleos-*.dump.gpg' -mtime +13 -delete
+  if [ -d /jobs ]; then touch /jobs/backup-ok; fi
   echo "Verified encrypted snapshot $(basename "$target")"
 }
 case "${1:-schedule}" in
@@ -29,6 +30,10 @@ case "${1:-schedule}" in
       if psql -XAt -v ON_ERROR_STOP=1 -c 'SELECT "tenantId" FROM "User" WHERE "emailNotices" UNION SELECT "tenantId" FROM "Employee" WHERE "monthlyCredit" > 0 UNION SELECT "tenantId" FROM "LeaveNotification" WHERE "mailDue" IS NOT NULL AND "mailAttempts" < 5' >/jobs/workspaces.tmp; then
         chmod 444 /jobs/workspaces.tmp
         mv /jobs/workspaces.tmp /jobs/workspaces
+        if psql -XAt -v ON_ERROR_STOP=1 -c 'SELECT pg_database_size(current_database())' >/jobs/database-bytes.tmp; then
+          chmod 444 /jobs/database-bytes.tmp
+          mv /jobs/database-bytes.tmp /jobs/database-bytes
+        fi
       else
         echo 'Job index refresh failed' >&2
       fi

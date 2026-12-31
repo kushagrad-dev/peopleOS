@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: PeopleOS
+    type: file
+    options:
+      path: /var/lib/peopleos-panels

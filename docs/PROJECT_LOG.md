@@ -667,3 +667,7 @@ Added staged and production Compose overlays with Caddy-managed TLS, secret and 
 ## Phase 20 bound database work and queue decision mail — 1 January 2027
 
 Added a bounded Prisma connection pool, scoped indexes, cursor pagination for audit events, directory display pages, compressed static assets and caching for versioned bundles. Overview now derives totals from one grouped query. Decision notices use durable PostgreSQL claims with bounded retries. Kept sensitive API responses uncached and avoided an additional Redis service. Builds, lint, 65 unit tests and the isolated API workflow passed. Additional cursor checks run in the final suite.
+
+## Phase 21 add internal metrics, operational dashboards and recovery checks — 1 January 2027
+
+Prometheus configuration and seven rules validated with promtool. Added the loopback Grafana dashboard, an internal aggregate metrics listener, monitoring checks and incident response documentation. Extended the restore drill to reject unfinished migrations and missing tenant isolation settings. The isolated restore of the previous release passed. Final release checks follow.

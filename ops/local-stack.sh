@@ -24,6 +24,10 @@ fi
 if ! grep -q '^RECORD_KEYS=' "$dir/config"; then
   printf '\nRECORD_KEYS=%s\n' "$(openssl rand -hex 32)" >> "$dir/config"
 fi
+if ! grep -q '^GRAFANA_ADMIN_PASSWORD=' "$dir/config"; then
+  printf '\nGRAFANA_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 32)" >> "$dir/config"
+fi
+unset GRAFANA_ADMIN_PASSWORD
 unset RECORD_KEYS RECORD_RETENTION_DAYS CLAMD_HOST
 # Never let a development or hosted connection string override this stack.
 unset STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET STRIPE_RETURN_ORIGIN STRIPE_GROWTH_PRICE STRIPE_SCALE_PRICE STRIPE_TRIAL_DAYS OPENAI_API_KEY OPENAI_MODEL PEOPLEOS_AI_ENABLED SMTP_URL MAIL_FROM PEOPLEOS_DB_ADMIN_PASSWORD PEOPLEOS_MIGRATION_DATABASE_URL PEOPLEOS_RUNTIME_DATABASE_URL JWT_SECRET MFA_KEY FRONTEND_ORIGINS
@@ -77,7 +81,7 @@ runtime=$(sed -n 's|^PEOPLEOS_RUNTIME_DATABASE_URL=postgresql://peopleos_runtime
   grep -v '^CREATE ROLE' ops/create-runtime-role.sql
   printf "\nALTER ROLE peopleos_runtime PASSWORD '%s';\nCOMMIT;\n" "$runtime"
 } | stack exec -T db psql -X -v ON_ERROR_STOP=1 -U peopleos_admin -d peopleos
-stack up -d --wait --wait-timeout 240 api web backup scanner
+stack up -d --wait --wait-timeout 240 api web backup scanner prometheus grafana
 stack exec -T backup bash /snapshot.sh save
 if [ ! -e "$dir/audit.json" ] && [ ! -e "$dir/audit-initialized" ]; then
   node ops/audit-check.cjs --initialize

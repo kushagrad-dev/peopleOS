@@ -1,3 +1,4 @@
+import { failedJob } from "./metrics";
 import {
   Injectable,
   OnApplicationBootstrap,
@@ -35,11 +36,11 @@ export class Automation
         if (!/^[0-9a-f-]{36}$/.test(id)) continue;
         try {
           await this.processScope(id);
-        } catch {
+        } catch { failedJob();
           console.warn("Workspace job unavailable. Retrying next interval.");
         }
       }
-    } catch {
+    } catch { failedJob();
       console.warn("Workspace job index unavailable. Retrying next interval.");
     } finally {
       this.running = false;
@@ -125,7 +126,7 @@ export class Automation
               true,
             );
         });
-      } catch {
+      } catch { failedJob();
         console.warn(
           "Monthly credit deferred. Check earned leave limits and policy.",
         );
@@ -135,7 +136,7 @@ export class Automation
     for (const { id } of recipients) {
       try {
         await remind(this.client, tenantId, id);
-      } catch {
+      } catch { failedJob();
         console.warn("Digest deferred until next interval.");
       }
     }
