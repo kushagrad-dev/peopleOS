@@ -23,3 +23,15 @@ export function totalsByCurrency(items: (Components & { currency: string; grossM
   }
   return [...totals.values()];
 }
+
+export function adjustedPay(base: Components & {currency:string}, change: import('./payroll.dto').AdjustmentDto) {
+  const [year,month]=change.period.split('-').map(Number);
+  const days=new Date(Date.UTC(year,month,0)).getUTCDate();
+  const payable=change.payableDays??days;
+  if(payable>days || base.currency!==change.currency) throw new BadRequestException('Check payable days and currency');
+  return calculatePay({
+    baseMinor:Math.round(base.baseMinor*payable/days),
+    allowanceMinor:base.allowanceMinor+change.bonus+change.reimbursement+Math.max(change.correction,0),
+    deductionMinor:base.deductionMinor+change.deduction+Math.max(-change.correction,0)
+  });
+}

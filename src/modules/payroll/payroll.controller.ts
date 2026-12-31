@@ -5,7 +5,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser, AuthenticatedUser } from '../auth/decorators/current-user.decorator';
 import { PayrollService } from './payroll.service';
-import { PayrollPeriodDto, PayrollRevisionDto, SalaryDto } from './payroll.dto';
+import { AdjustmentDto, PayrollPeriodDto, PayrollRevisionDto, SalaryDto } from './payroll.dto';
 
 @Controller('payroll')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -24,6 +24,12 @@ export class PayrollController {
   @Header('Cache-Control', 'no-store')
   setSalary(@CurrentUser() user: AuthenticatedUser, @Param('employeeId', ParseUUIDPipe) employeeId: string, @Body() body: SalaryDto) {
     return this.payroll.setSalary(user, employeeId, body);
+  }
+
+  @Patch('adjustments/:id')
+  @Roles(Role.OWNER, Role.ADMIN)
+  change(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() body: AdjustmentDto) {
+    return this.payroll.adjust(user,id,body);
   }
 
   @Get('runs')

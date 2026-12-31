@@ -603,3 +603,7 @@ Added monthly employee and HR reports, scheduled shifts with overlap prevention,
 ## Phase 10 reviewed policy imports and assistant controls — 31 December 2026
 
 PDF, Markdown and text drafts are extracted locally before HR review. Added page-scoped question history, HR metrics CSV and an atomic monthly tenant limit on optional model requests. Both builds, lint and five assistant tests passed. AI stays off by default. No external provider credentials were configured. Live evaluation, semantic retrieval, provider cost reconciliation and generated management reports remain open.
+
+## Phase 11 monthly payroll adjustments and review snapshots — 31 December 2026
+
+Added calendar-day base proration, one-time bonus, reimbursement, manual deductions and signed corrections with a required reason. Saving an adjustment rebuilds an open preview and increments its revision. Tests verify leap-year calculations, currency checks and approved-run rejection. Both builds, lint, 60 unit tests and the integration suite passed. Automatic statutory calculations, full and final settlement, compliance review and fund transfers remain outside the verified preview.

@@ -4,8 +4,8 @@ import { EmployeeStatus, PayrollStatus, Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.services';
 import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator';
 import { recordAudit } from '../audit/audit-event';
-import { calculatePay, totalsByCurrency } from './payroll-calculation';
-import { CURRENCIES, MONTH, SalaryDto } from './payroll.dto';
+import { adjustedPay, calculatePay, totalsByCurrency } from './payroll-calculation';
+import { AdjustmentDto, CURRENCIES, MONTH, SalaryDto } from './payroll.dto';
 
 const runInclude = { items: { orderBy: { employeeCode: 'asc' } } } satisfies Prisma.PayrollRunInclude;
 type Run = Prisma.PayrollRunGetPayload<{ include: typeof runInclude }>;
@@ -33,7 +33,28 @@ export class PayrollService {
     return this.prisma.inTenant(user.tenantId, async tx => {
       const employees = await this.eligible(tx, user.tenantId, period);
       const structures = await this.effectiveStructures(tx, user.tenantId, period, employees.map(e => e.id));
-      return { employees: employees.map(e => ({ ...e, salary: structures.get(e.id) ?? null })) };
+      const changes = await tx.payrollAdjustment.findMany({ where:{tenantId:user.tenantId,period} });
+      return { employees: employees.map(e => ({ ...e, adjustment:changes.find(a=>a.employeeId===e.id), salary: structures.get(e.id) ?? null })) };
+    });
+  }
+
+  adjust(user: AuthenticatedUser, employeeId: string, body: AdjustmentDto) {
+    requirePayrollRole(user);
+    const {tenantId}=user;
+    const {period,currency,bonus,reimbursement,correction,deduction,reason}=body;
+    const changes={currency,bonus,reimbursement,correction,deduction,reason,payableDays:body.payableDays??null};
+    return this.prisma.inTenant(tenantId,async tx=>{
+      await lock(tx,tenantId);
+      const run=await tx.payrollRun.findUnique({where:{tenantId_period:{tenantId,period}},include:runInclude});
+      if(run) this.requireDraft(run,run.revision);
+      const salary=(await this.effectiveStructures(tx,tenantId,period,[employeeId])).get(employeeId);
+      if(!salary) throw new NotFoundException('Save a salary first');
+      adjustedPay(salary,body);
+      const key={tenantId,employeeId,period};
+      const row=await tx.payrollAdjustment.upsert({where:{tenantId_employeeId_period:key},create:{...key,...changes},update:changes});
+      await tx.auditEvent.create({data:{tenantId,entityId:row.id,entityType:'PayrollAdjustment',action:'UPDATED',actorId:user.userId}});
+      if(run) return this.rebuild(tx,user,run);
+      return {saved:true};
     });
   }
 
@@ -87,13 +108,18 @@ export class PayrollService {
       await lock(tx, user.tenantId);
       const run = await this.findRun(tx, user.tenantId, id);
       this.requireDraft(run, revision);
+      return this.rebuild(tx,user,run);
+    });
+  }
+
+  private async rebuild(tx: Prisma.TransactionClient,user: AuthenticatedUser,run: Run) {
+      const {id}=run;
       const items = await this.buildItems(tx, user.tenantId, run.period);
       await tx.payrollItem.deleteMany({ where: { tenantId: user.tenantId, runId: id } });
       await tx.payrollItem.createMany({ data: items.map(item => ({ ...item, tenantId: user.tenantId, runId: id })) });
       await tx.payrollRun.update({ where: { tenantId_id: { tenantId: user.tenantId, id } }, data: { revision: { increment: 1 } } });
       await recordAudit(tx, user, 'UPDATED', 'PAYROLL_RUN', id, ['revision']);
       return result(await this.findRun(tx, user.tenantId, id));
-    });
   }
 
   approve(user: AuthenticatedUser, id: string, revision: number) {
@@ -177,9 +203,12 @@ export class PayrollService {
     const structures = await this.effectiveStructures(tx, tenantId, period, employees.map(e => e.id));
     const missing = employees.filter(e => !structures.has(e.id));
     if (missing.length) throw new ConflictException(`Configure salary for ${missing.length} eligible employee(s) before previewing`);
+    const changes=await tx.payrollAdjustment.findMany({where:{tenantId,period}});
     return employees.map(e => {
+      const change=changes.find(a=>a.employeeId===e.id);
       const structure = structures.get(e.id)!;
-      return { employeeId: e.id, employeeName: e.fullName, employeeCode: e.employeeCode, currency: structure.currency, ...calculatePay(structure) };
+      return { employeeId: e.id, employeeName: e.fullName, employeeCode: e.employeeCode, currency: structure.currency, ...(change?adjustedPay(structure,change):calculatePay(structure)),
+        adjustment:change?{bonus:change.bonus,reimbursement:change.reimbursement,deduction:change.deduction,correction:change.correction,payableDays:change.payableDays}:undefined };
     });
   }
 }

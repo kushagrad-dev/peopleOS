@@ -382,6 +382,12 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
       assert.equal((await tx.payrollRun.updateMany({ where: { id: first.run.id }, data: { revision: 3 } })).count, 0);
       assert.equal((await tx.payrollItem.deleteMany({ where: { runId: first.run.id } })).count, 0);
     });
+    const adjustment = {period:payrollPeriod,currency:'INR',bonus:4000,reimbursement:2000,correction:-1000,deduction:500,payableDays:null,reason:'One time'};
+    const adjustmentPath = '/payroll/adjustments/' + report.id;
+    await request(adjustmentPath, {method:'PATCH',token:a.token,body:adjustment,expected:409});
+    await request(adjustmentPath, {method:'PATCH',token:a.token,body:{...adjustment,period:'2030-07'}});
+    const nextRun = (await request('/payroll/runs',{method:'POST',token:a.token,expected:201,body:{period:'2030-07'}})).data.run;
+    assert.equal(nextRun.items.find(e=>e.employeeId===report.id).adjustment.bonus,4000);
     // Even a restricted-role SQL transaction cannot append items to approved payroll.
     await assert.rejects(db.$transaction(async tx => {
       await tx.$queryRaw`SELECT set_config('peopleos.tenant_id', ${a.tenant}, true)`;

@@ -1,4 +1,4 @@
-import { calculatePay, totalsByCurrency } from './payroll-calculation';
+import { adjustedPay, calculatePay, totalsByCurrency } from './payroll-calculation';
 
 describe('payroll calculations', () => {
   it('adds earnings and subtracts deductions exactly in minor units', () => {
@@ -20,4 +20,12 @@ describe('payroll calculations', () => {
       { currency: 'USD', grossMinor: 120, deductionMinor: 10, netMinor: 110 },
     ]);
   });
+});
+
+it('prorates only base pay and keeps one-time items in their month',()=>{
+  const salary={currency:'INR',baseMinor:2900,allowanceMinor:200,deductionMinor:10};
+  const change={period:'2028-02',currency:'INR',bonus:100,reimbursement:50,correction:-20,deduction:10,reason:'review',payableDays:14};
+  expect(adjustedPay(salary,change).netMinor).toBe(1710);
+  expect(()=>adjustedPay(salary,{...change,payableDays:30})).toThrow();
+  expect(()=>adjustedPay(salary,{...change,currency:'USD'})).toThrow();
 });

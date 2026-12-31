@@ -4,7 +4,8 @@ import api from "./lib/api";
 
 type Amounts = { currency: string; baseMinor: number; allowanceMinor: number; deductionMinor: number };
 type Salary = Amounts & { effectiveMonth: string };
-type Person = { id: string; fullName: string; employeeCode: string; salary: Salary | null };
+type Adjustment = { bonus:number; reimbursement:number; correction:number; deduction:number; payableDays:number|null; reason:string };
+type Person = { adjustment?:Adjustment; id: string; fullName: string; employeeCode: string; salary: Salary | null };
 type Item = Amounts & { id: string; employeeName: string; employeeCode: string; grossMinor: number; netMinor: number };
 type RunSummary = { id: string; period: string; status: "DRAFT" | "APPROVED"; revision: number };
 type Preview = { run: RunSummary & { items: Item[] }; totals: { currency: string; grossMinor: number; deductionMinor: number; netMinor: number }[] };
@@ -57,6 +58,8 @@ function PayrollAdmin({ version, onChanged }: { version: number; onChanged: () =
     return () => { active = false; };
   }, [period, version]);
 
+  const selected = people.find(p=>p.id===employee);
+  const change = selected?.adjustment;
   function selectEmployee(id: string) {
     setEmployee(id);
     const current = people.find(p => p.id === id)?.salary;
@@ -96,7 +99,7 @@ function PayrollAdmin({ version, onChanged }: { version: number; onChanged: () =
 
   return <section className={panel}>
     <h2 className="text-lg font-semibold">Payroll administration</h2>
-    <p className="text-sm text-slate-500">Monthly preview only. Enter reviewed salary components manually; no tax engine, proration or payment disbursement.</p>
+    <p className="text-sm text-slate-500">Monthly preview only. Enter reviewed amounts manually. Base pay can be prorated by calendar days. Taxes and payments are external.</p>
     <label className="flex flex-wrap items-center gap-2 text-sm">Payroll period
       <input className={field} type="month" min="2000-01" max="2100-12" value={period} disabled={busy}
         onChange={e => { setPeriod(e.target.value); setEmployee(""); setSalary(empty); setPreview(null); setPeople([]); }} />
@@ -116,6 +119,30 @@ function PayrollAdmin({ version, onChanged }: { version: number; onChanged: () =
       <div className="flex items-end"><button className={button} disabled={busy || loading || !employee || !monthPattern.test(period)}>Save salary structure</button></div>
       <p className="text-xs text-slate-500 sm:col-span-2">Effective from the selected month; later months use the latest applicable structure. Approved snapshots never change.</p>
     </form>
+    {selected?.salary && <details className="rounded-lg border p-4 text-sm">
+      <summary>Adjust {selected.fullName} for {period} · {selected.salary.currency}</summary>
+      <form key={employee+period+version} className="work-form mt-4" onSubmit={async e=>{
+        e.preventDefault();const data=new FormData(e.currentTarget);
+        setBusy(true);setError("");
+        try{
+          const correction=String(data.get("correction"));
+          const result=await api.patch("/payroll/adjustments/"+employee,{
+            period,currency:selected.salary?.currency,reason:data.get("reason"),
+            payableDays:data.get("days")?Number(data.get("days")):null,
+            bonus:minor(String(data.get("bonus"))), reimbursement:minor(String(data.get("reimbursement"))),
+            correction:minor(correction.replace(/^-/,""))*(correction.startsWith("-")?-1:1),
+            deduction:minor(String(data.get("deduction")))
+          });
+          if(result.data.run)setPreview(result.data);
+          setNotice("Monthly adjustment saved.");onChanged();
+        }catch(err){setError(errorMessage(err))}finally{setBusy(false)}
+      }}>
+        {(["bonus","reimbursement","correction","deduction"] as const).map(key=><label key={key} className="capitalize">{key}<input required name={key} defaultValue={((change?.[key]??0)/100).toFixed(2)}/></label>)}
+        <label>Payable calendar days (blank for full base)<input type="number" min="0" max="31" name="days" defaultValue={change?.payableDays??""}/></label>
+        <label>Reason<input name="reason" required maxLength={240} defaultValue={change?.reason}/></label>
+        <button disabled={busy}>Save one-time amounts</button>
+      </form>
+    </details>}
     <div className="flex flex-wrap items-center gap-3">
       <p className="text-sm text-slate-600">{loading ? "Loading employees..." : people.filter(p => p.salary).length + " of " + people.length + " employees configured"}</p>
       <button className={button} disabled={busy || loading || !monthPattern.test(period)} onClick={() => void runAction("preview")}>Open payroll preview</button>
