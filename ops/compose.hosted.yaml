@@ -1,0 +1,64 @@
+services:
+  scanner:
+    image: clamav/clamav@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
+    platform: linux/amd64
+    restart: unless-stopped
+    mem_limit: 2600m
+    volumes:
+      - signatures:/var/lib/clamav
+  backup:
+    image: postgres:16
+    entrypoint: ["bash", "/snapshot.sh"]
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGDATABASE: peopleos
+      PGUSER: peopleos_admin
+      PGPASSWORD: ${PEOPLEOS_DB_ADMIN_PASSWORD:?required}
+    volumes:
+      - job-index:/jobs
+      - ./ops/snapshot.sh:/snapshot.sh:ro
+      - ${RELEASE_DIR:?required}/backup-key:/run/secrets/backup-key:ro
+      - ${RELEASE_DIR:?required}/snapshots:/snapshots
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "test -n \"$$(find /snapshots -name 'peopleos-*.dump.gpg' -mmin -1500 -print -quit)\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  migrate:
+    image: peopleos-${RELEASE_ENV:?required}-migrate:${RELEASE_TAG:?required}
+  api:
+    image: peopleos-${RELEASE_ENV:?required}-api:${RELEASE_TAG:?required}
+    volumes:
+      - job-index:/jobs:ro
+    environment:
+      CLAMD_HOST: scanner
+      WORKSPACE_JOB_FILE: /jobs/workspaces
+      MFA_KEY: ${MFA_KEY:?required}
+      RECORD_KEYS: ${RECORD_KEYS:?required}
+  web:
+    image: peopleos-${RELEASE_ENV:?required}-web:${RELEASE_TAG:?required}
+    ports: !reset []
+  edge:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    environment:
+      SITE_HOST: ${SITE_HOST:?required}
+    volumes:
+      - ./ops/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - edge-config:/config
+    ports: ["80:80", "443:443"]
+    restart: unless-stopped
+    mem_limit: 256m
+    depends_on:
+      web:
+        condition: service_healthy
+volumes:
+  job-index:
+  signatures:
+  certificates:
+  edge-config:

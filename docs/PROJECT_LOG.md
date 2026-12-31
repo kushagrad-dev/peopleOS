@@ -659,3 +659,7 @@ Notes and attachments now use authenticated encryption with workspace, employee,
 ## Phase 18 automate dependency checks and add the security dashboard — 1 January 2027
 
 Added owner and administrator metrics, tenant access tests, source and secret pattern checks, weekly dependency proposals and CI package reports for API and web images. Local source checks, both npm audits, builds, lint, unit tests and integration passed. Scans found fixable high or critical package findings in older images. Updated and pinned bases, patched Alpine packages and removed the runtime npm installation. Web rescan passed. Final image verification follows deployment.
+
+## Phase 19 isolate hosting environments and gate releases — 1 January 2027
+
+Added staged and production Compose overlays with Caddy-managed TLS, secret and endpoint checks, resource limits, health gating, versioned image IDs, backup before upgrade and explicit compatible-schema rollback. Validated Caddy and both environment configurations with temporary secrets, including rejection of HTTP origins. Both rebuilt application images passed the fixable high and critical package check. No public release or external DNS change.

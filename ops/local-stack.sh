@@ -71,9 +71,9 @@ runtime=$(sed -n 's|^PEOPLEOS_RUNTIME_DATABASE_URL=postgresql://peopleos_runtime
 {
   echo 'BEGIN;'
   echo "SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='peopleos_runtime') AS create_role \gset"
-  echo '\if :create_role'
+  printf '%s\n' '\if :create_role'
   grep '^CREATE ROLE' ops/create-runtime-role.sql
-  echo '\endif'
+  printf '%s\n' '\endif'
   grep -v '^CREATE ROLE' ops/create-runtime-role.sql
   printf "\nALTER ROLE peopleos_runtime PASSWORD '%s';\nCOMMIT;\n" "$runtime"
 } | stack exec -T db psql -X -v ON_ERROR_STOP=1 -U peopleos_admin -d peopleos
