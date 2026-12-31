@@ -1,6 +1,6 @@
 
 import {
-  Injectable,
+  Injectable, Optional,
   OnModuleInit,
   OnModuleDestroy,
 } from '@nestjs/common';
@@ -11,6 +11,16 @@ export class PrismaService
   extends PrismaClient
   implements OnModuleInit, OnModuleDestroy
 {
+  constructor(@Optional() options?: Prisma.PrismaClientOptions) {
+    const raw = process.env.DATABASE_URL;
+    if (!options && raw) {
+      const url = new URL(raw);
+      if(!url.searchParams.has('connection_limit'))url.searchParams.set('connection_limit','10');
+      if(!url.searchParams.has('pool_timeout'))url.searchParams.set('pool_timeout','8');
+      options={datasources:{db:{url:url.toString()}}};
+    }
+    super(options);
+  }
   async onModuleInit() {
     await this.$connect();
     if (process.env.NODE_ENV === 'production') {

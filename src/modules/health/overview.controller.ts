@@ -33,8 +33,8 @@ export class OverviewController {
         workspace: tenant.name,
         employees: hr ? directory.length : null,
         departments: hr ? await tx.department.count({ where: { tenantId } }) : null,
-        requests: await tx.leaveRequest.count({ where }),
-        pending: await tx.leaveRequest.count({ where: { ...where, status: 'PENDING' } }),
+        requests: leaveCounts.reduce((n,group)=>n+group._count,0),
+        pending: leaveCounts.find(group=>group.status==='PENDING')?._count ?? 0,
         unread: await tx.leaveNotification.count({ where: { tenantId, userId, readAt: null } }),
         notifications: notices.map(({ id, event, createdAt, readAt }) => ({
           id, createdAt, readAt, type: event, title: 'Leave request ' + event.toLowerCase(),

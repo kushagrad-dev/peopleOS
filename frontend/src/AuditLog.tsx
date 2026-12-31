@@ -12,6 +12,7 @@ type AuditEvent = {
 };
 
 export default function AuditLog({ version }: { version: number }) {
+  const [next, setNext] = useState<string|null>(null);
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -19,8 +20,8 @@ export default function AuditLog({ version }: { version: number }) {
 
   useEffect(() => {
     let active = true;
-    api.get<{ events: AuditEvent[] }>("/audit").then(({ data }) => {
-      if (active) { setEvents(data.events); setError(""); }
+    api.get<{ events: AuditEvent[];next:string|null }>("/audit").then(({ data }) => {
+      if (active) { setEvents(data.events);setNext(data.next); setError(""); }
     }).catch(() => {
       if (active) { setEvents([]); setError("Unable to load audit history."); }
     }).finally(() => { if (active) setLoading(false); });
@@ -36,7 +37,7 @@ export default function AuditLog({ version }: { version: number }) {
           Refresh audit history
         </button>
       </div>
-      <p className="mt-1 text-sm text-slate-500">Latest 100 employee and department changes, newest first.</p>
+      <p className="mt-1 text-sm text-slate-500">Workspace changes, newest first. Up to 100 per page.</p>
       {loading ? <p role="status" className="mt-4 text-sm text-slate-500">Loading audit history...</p>
         : error ? <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>
         : !events.length ? <p className="mt-4 text-sm text-slate-500">No audit events yet.</p>
@@ -53,6 +54,13 @@ export default function AuditLog({ version }: { version: number }) {
             </li>
           ))}
         </ul>}
+      {next && !loading && !error && <button className="mt-4 underline" onClick={async()=>{
+        setLoading(true);
+        try {
+          const {data}=await api.get<{events:AuditEvent[];next:string|null}>("/audit",{params:{before:next}});
+          setEvents(old=>[...old,...data.events]);setNext(data.next);
+        }catch {setError("Unable to load older events.");} finally {setLoading(false);}
+      }}>Load older changes</button>}
     </section>
   );
 }

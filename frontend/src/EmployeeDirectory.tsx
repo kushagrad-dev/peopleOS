@@ -99,6 +99,7 @@ export default function EmployeeDirectory({
   function change(field: keyof EmployeeForm, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
   }
+  const [page,setPage]=useState(0);
   const filtered = (showArchived ? archived : employees).filter((employee) => {
     const term = query.trim().toLowerCase();
     return (
@@ -111,6 +112,9 @@ export default function EmployeeDirectory({
       ].some((value) => value.toLowerCase().includes(term))
     );
   });
+  const pages=Math.ceil(filtered.length/25);
+  const currentPage=Math.min(page,Math.max(pages-1,0));
+
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError("");
@@ -198,7 +202,7 @@ export default function EmployeeDirectory({
       <div className="mt-4 flex gap-2" aria-label="Employee directory view">
         {[false, true].map((value) => (
           <button key={String(value)} type="button" aria-pressed={showArchived === value}
-            disabled={saving} onClick={() => { setShowArchived(value); setShowForm(false); setArchiveError(""); }}
+            disabled={saving} onClick={() => { setPage(0); setShowArchived(value); setShowForm(false); setArchiveError(""); }}
             className={`rounded-lg border px-3 py-2 text-sm ${showArchived === value ? "border-indigo-600 bg-indigo-50 text-indigo-700" : "border-slate-300"}`}>
             {value ? "Archived employees" : "Current employees"}
           </button>
@@ -212,7 +216,7 @@ export default function EmployeeDirectory({
           <input
             className={inputClass}
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {setPage(0);setQuery(event.target.value)}}
             placeholder="Name, code, email or title"
           />
         </label>
@@ -221,7 +225,7 @@ export default function EmployeeDirectory({
           <select
             className={inputClass}
             value={departmentFilter}
-            onChange={(event) => setDepartmentFilter(event.target.value)}
+            onChange={(event) => {setPage(0);setDepartmentFilter(event.target.value)}}
           >
             <option value="">All departments</option>
             {departments.map((department) => (
@@ -241,6 +245,11 @@ export default function EmployeeDirectory({
           <p>{departments.find(x => x.id===person.departmentId)?.name ?? "No department"} · Joined {person.joiningDate?.slice(0,10) ?? "—"}</p>
           <Records employeeId={person.id} />
         </article>)}
+      {filtered.length>25 && <div className="flex items-center gap-3 mt-3">
+        <button disabled={page===0} onClick={()=>setPage(Math.max(0,currentPage-1))}>Previous</button>
+        <span>Page {currentPage+1} of {pages}</span>
+        <button disabled={(page+1)*25>=filtered.length} onClick={()=>setPage(page+1)}>Next</button>
+      </div>}
       {loading ? (
         <p className="mt-4 text-sm text-slate-500">Loading employees...</p>
       ) : error ? (
@@ -253,7 +262,7 @@ export default function EmployeeDirectory({
         </p>
       ) : (
         <ul className="mt-4 divide-y divide-slate-200 rounded-xl border border-slate-200">
-          {filtered.map((employee) => (
+          {filtered.slice(currentPage*25,(currentPage+1)*25).map((employee) => (
             <li
               key={employee.id}
               className="flex flex-wrap items-center justify-between gap-3 p-4"

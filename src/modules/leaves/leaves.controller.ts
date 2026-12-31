@@ -1,4 +1,4 @@
-import { deliver } from '../auth/mail';
+import { dispatchDecisions } from '../auth/mail';
 
 import {
   BadRequestException,
@@ -333,7 +333,11 @@ export class LeavesController {
         );
       }
 
+      const send=!!(process.env.SMTP_URL && leave.employee.userId && await tx.user.findFirst({
+        where:{tenantId:user.tenantId,id:leave.employee.userId,emailNotices:true,status:'ACTIVE'},select:{id:true}
+      }));
       if (leave.employee.userId) await tx.leaveNotification.create({ data: {
+        mailDue:send?new Date():null,
         tenantId: user.tenantId, userId: leave.employee.userId, leaveId: id, event: body.status,
       } });
       await recordAudit(tx, user, 'STATUS_CHANGED', 'LEAVE_REQUEST', id, ['status']);
@@ -356,13 +360,11 @@ export class LeavesController {
       return {
         message: `Leave request ${body.status.toLowerCase()} successfully`,
         leave: updatedLeave,
-        recipient: process.env.SMTP_URL && leave.employee.userId ? await tx.user.findFirst({
-          where:{tenantId:user.tenantId,id:leave.employee.userId,emailNotices:true,status:'ACTIVE'},select:{email:true},
-        }):null,
+        send,
       };
     });
-    const {recipient,...response}=result;
-    if(recipient)void deliver(recipient.email,"Leave request update","Your leave request was "+body.status.toLowerCase()+". Sign in for details.");
+    const {send,...response}=result;
+    if(send)void dispatchDecisions(this.prisma,user.tenantId).catch(()=>console.warn('Leave email deferred'));
     return response;
   }
 

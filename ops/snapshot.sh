@@ -26,7 +26,7 @@ case "${1:-schedule}" in
     # Share only workspace IDs with opted-in jobs. The API keeps its restricted role.
     next=0
     while true; do
-      if psql -XAt -v ON_ERROR_STOP=1 -c 'SELECT "tenantId" FROM "User" WHERE "emailNotices" UNION SELECT "tenantId" FROM "Employee" WHERE "monthlyCredit" > 0' >/jobs/workspaces.tmp; then
+      if psql -XAt -v ON_ERROR_STOP=1 -c 'SELECT "tenantId" FROM "User" WHERE "emailNotices" UNION SELECT "tenantId" FROM "Employee" WHERE "monthlyCredit" > 0 UNION SELECT "tenantId" FROM "LeaveNotification" WHERE "mailDue" IS NOT NULL AND "mailAttempts" < 5' >/jobs/workspaces.tmp; then
         chmod 444 /jobs/workspaces.tmp
         mv /jobs/workspaces.tmp /jobs/workspaces
       else

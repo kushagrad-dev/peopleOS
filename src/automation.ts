@@ -6,7 +6,7 @@ import {
 import { readFile } from "node:fs/promises";
 import { PrismaService } from "./prisma/prisma.services";
 import { lockWorkspace } from "./prisma/workspace";
-import { remind } from "./modules/auth/mail";
+import { remind, dispatchDecisions } from "./modules/auth/mail";
 import { postCredit } from "./modules/leaves/planning.controller";
 
 @Injectable()
@@ -131,6 +131,7 @@ export class Automation
         );
       }
     }
+    await dispatchDecisions(this.client,tenantId);
     for (const { id } of recipients) {
       try {
         await remind(this.client, tenantId, id);

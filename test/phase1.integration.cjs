@@ -247,6 +247,9 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     const audit = await request('/audit', { token: a.token });
     assert.ok(audit.data.events.some((event) => event.entityId === emp.employee.id && event.action === 'CREATED'));
     assert.ok(audit.data.events.some((event) => event.entityId === dep.department.id && event.action === 'CREATED'));
+    const nextEvents = await request('/audit?before='+audit.data.events[0].id,{token:a.token});
+    assert.ok(!nextEvents.data.events.some(event=>event.id===audit.data.events[0].id));
+    await request('/audit?before='+audit.data.events[0].id,{token:b.token,expected:404});
     const otherAudit = await request('/audit', { token: b.token });
     assert.equal(otherAudit.data.events.length, 0);
     await assert.rejects(db.$transaction(async (tx) => {

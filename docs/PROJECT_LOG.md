@@ -663,3 +663,7 @@ Added owner and administrator metrics, tenant access tests, source and secret pa
 ## Phase 19 isolate hosting environments and gate releases — 1 January 2027
 
 Added staged and production Compose overlays with Caddy-managed TLS, secret and endpoint checks, resource limits, health gating, versioned image IDs, backup before upgrade and explicit compatible-schema rollback. Validated Caddy and both environment configurations with temporary secrets, including rejection of HTTP origins. Both rebuilt application images passed the fixable high and critical package check. No public release or external DNS change.
+
+## Phase 20 bound database work and queue decision mail — 1 January 2027
+
+Added a bounded Prisma connection pool, scoped indexes, cursor pagination for audit events, directory display pages, compressed static assets and caching for versioned bundles. Overview now derives totals from one grouped query. Decision notices use durable PostgreSQL claims with bounded retries. Kept sensitive API responses uncached and avoided an additional Redis service. Builds, lint, 65 unit tests and the isolated API workflow passed. Additional cursor checks run in the final suite.

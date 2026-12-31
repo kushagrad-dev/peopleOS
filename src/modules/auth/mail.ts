@@ -72,3 +72,32 @@ export async function remind(
     );
   }
 }
+
+// A claim expires automatically after a worker stops. Delivery is at least once.
+export async function dispatchDecisions(prisma:PrismaService, tenantId:string) {
+  if(!process.env.SMTP_URL)return;
+  const queued=await prisma.inTenant(tenantId, tx=>tx.leaveNotification.findMany({
+    where:{tenantId,mailDue:{lte:new Date()},mailedAt:null,mailAttempts:{lt:5}},
+    orderBy:{mailDue:'asc'},take:25,select:{id:true},
+  }));
+  for(const {id} of queued) {
+    const claim=await prisma.inTenant(tenantId,async tx=>{
+      const taken=await tx.leaveNotification.updateMany({
+        where:{tenantId,id,mailDue:{lte:new Date()},mailedAt:null,mailAttempts:{lt:5}},
+        data:{mailDue:new Date(Date.now()+300000),mailAttempts:{increment:1}},
+      });
+      if(!taken.count)return;
+      return tx.leaveNotification.findUniqueOrThrow({where:{id},select:{mailAttempts:true,event:true,
+        user:{select:{status:true,email:true,emailNotices:true}}}});
+    });
+    if(!claim) continue;
+    const enabled=claim.user.emailNotices && claim.user.status==='ACTIVE';
+    const sent=enabled && await deliver(claim.user.email,'Leave request update','Your leave request was '+claim.event.toLowerCase()+'. Sign in for details.');
+    const retry=enabled && !sent && claim.mailAttempts<5;
+    await prisma.inTenant(tenantId,tx=>tx.leaveNotification.updateMany({
+      where:{tenantId,id,mailAttempts:claim.mailAttempts},
+      data:{mailedAt:sent?new Date():null,mailDue:retry?new Date(Date.now()+60000*2**claim.mailAttempts):null},
+    }));
+    if(enabled && !sent && !retry) console.warn('Leave email retry budget exhausted');
+  }
+}
