@@ -28,6 +28,7 @@ services:
       target: runtime
     environment:
       DATABASE_URL: ${PEOPLEOS_RUNTIME_DATABASE_URL:?required}
+      MFA_KEY: ${MFA_KEY:-}
       JWT_SECRET: ${JWT_SECRET:?required}
       FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:?required}
       NODE_ENV: production

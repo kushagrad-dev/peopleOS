@@ -70,7 +70,7 @@ export class LeavesController {
       });
 
       if (!employee) {
-        throw new NotFoundException('Employee profile not found');
+        return { totalRequests: 0, leaves: [], profileRequired: true };
       }
 
       const leaves = await tx.leaveRequest.findMany({
@@ -95,8 +95,58 @@ export class LeavesController {
     const selectedYear = checkYear(year === undefined ? new Date().getUTCFullYear() : Number(year));
     return this.prisma.inTenant(user.tenantId, async tx => {
       const employee = await tx.employee.findFirst({ where: { tenantId: user.tenantId, userId: user.userId } });
-      if (!employee) throw new NotFoundException('Employee profile not found');
+      if (!employee) return { year: selectedYear, balances: [], profileRequired: true };
       return { year: selectedYear, balances: await balances(tx, user.tenantId, employee.id, selectedYear) };
+    });
+  }
+
+  @Get('balances/employee/:id')
+  @Roles(Role.OWNER, Role.ADMIN, Role.HR_MANAGER)
+  employeeBalances(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) employeeId: string,
+    @Query('year') value: string) {
+    const year = checkYear(Number(value));
+    const { tenantId } = user;
+    return this.prisma.inTenant(tenantId, async tx => {
+      if (!await tx.employee.findFirst({ where: { id: employeeId, tenantId } }))
+        throw new NotFoundException('Employee not found');
+      const rows = await balances(tx, tenantId, employeeId, year);
+      const history = await tx.auditEvent.findMany({
+        where: { tenantId, entityId: employeeId, entityType: 'EmployeeAllowance',
+          changes: { path: ['year'], equals: year } },
+        orderBy: { createdAt: 'desc' }, take: 50,
+      });
+      return {
+        balances: rows.filter(row => row.allowanceDays !== null).map(row => ({
+          year, leaveType: row.leaveType, allocatedDays: row.allowanceDays,
+          usedDays: row.pendingDays + row.approvedDays,
+        })),
+        entries: history.map(row => ({ id: row.id, createdAt: row.createdAt, ...(row.changes as object) })),
+      };
+    });
+  }
+
+  @Post('balances/employee/:id')
+  @Roles(Role.OWNER, Role.ADMIN, Role.HR_MANAGER)
+  allocate(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) employeeId: string,
+    @Body() body: LeavePolicyDto) {
+    const { year, leaveType, allowanceDays } = body;
+    const { tenantId } = user;
+    if (leaveType === LeaveType.UNPAID) throw new BadRequestException('Unpaid leave has no allowance');
+    return this.prisma.inTenant(tenantId, async tx => {
+      await lockLeaves(tx, tenantId);
+      if (!await tx.employee.findFirst({ where: { id: employeeId, tenantId, archivedAt: null } }))
+        throw new NotFoundException('Employee not found');
+      const current = (await balances(tx, tenantId, employeeId, year)).find(r => r.leaveType === leaveType)!;
+      const usedDays = current.approvedDays + current.pendingDays;
+      if (allowanceDays < usedDays) throw new ConflictException('Allocation cannot be below pending and approved days');
+      const key = { tenantId, employeeId, year, leaveType };
+      await tx.employeeAllowance.upsert({ where: { tenantId_employeeId_year_leaveType: key },
+        create: { ...key, allowanceDays }, update: { allowanceDays } });
+      const changes = { year, leaveType, delta: allowanceDays - (current.allowanceDays ?? 0), remaining: allowanceDays - usedDays };
+      const event = await tx.auditEvent.create({ data: { tenantId, actorId: user.userId, action: 'ALLOCATED',
+        entityType: 'EmployeeAllowance', entityId: employeeId, changes } });
+      return { balance: { year, leaveType, allocatedDays: allowanceDays, usedDays },
+        entry: { ...changes, id: event.id, createdAt: event.createdAt } };
     });
   }
 
@@ -165,6 +215,14 @@ export class LeavesController {
       notifications: await tx.leaveNotification.findMany({
         where: { tenantId: user.tenantId, userId: user.userId }, orderBy: { createdAt: 'desc' }, take: 100,
       }),
+    }));
+  }
+
+  @Patch('notifications/read-all')
+  readAll(@CurrentUser() user: AuthenticatedUser) {
+    return this.prisma.inTenant(user.tenantId, tx => tx.leaveNotification.updateMany({
+      where: { tenantId: user.tenantId, userId: user.userId, readAt: null },
+      data: { readAt: new Date() },
     }));
   }
 

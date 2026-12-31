@@ -1,3 +1,4 @@
+import Disclosure from "./Disclosure";
 import { useState, type FormEvent } from "react";
 import axios from "axios";
 import api from "./lib/api";
@@ -75,7 +76,7 @@ export default function DepartmentManager({
           Add department
         </button>
       </div>
-      {open && (
+      <Disclosure open={open}>
         <form
           onSubmit={save}
           className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4"
@@ -116,7 +117,7 @@ export default function DepartmentManager({
             </button>
           </div>
         </form>
-      )}
+      </Disclosure>
       {loading ? (
         <p className="mt-4 text-sm text-slate-500">Loading departments...</p>
       ) : departments.length === 0 ? (

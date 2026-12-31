@@ -1,3 +1,5 @@
+import { verifyCode } from './account-security';
+import { lockWorkspace } from '../../prisma/workspace';
 
 import {
   BadRequestException,
@@ -104,7 +106,14 @@ export class AuthService {
       Date.now() + 7 * 24 * 60 * 60 * 1000,
     );
 
-    const invitation = await this.prisma.inTenant(inviter.tenantId, (tx) => tx.invitation.create({
+    const invitation = await this.prisma.inTenant(inviter.tenantId, async tx => {
+      await lockSeats(tx, inviter.tenantId);
+      if (await tx.invitation.findFirst({ where: { tenantId: inviter.tenantId, email: normalizedEmail,
+        acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } } }))
+        throw new ConflictException('Revoke the pending invitation before sending a new one');
+      if (!await tx.employee.findFirst({ where: { tenantId: inviter.tenantId, workEmail: normalizedEmail,
+        status: { not: 'EXITED' }, archivedAt: null } })) await requireSeat(tx, inviter.tenantId);
+      return tx.invitation.create({
       data: {
         tenantId: inviter.tenantId,
         invitedById: inviter.userId,
@@ -122,7 +131,8 @@ export class AuthService {
         expiresAt: true,
         createdAt: true,
       },
-    }));
+    });
+    });
 
     // Return the raw token only once.
     // In production, this should be sent through email.
@@ -165,6 +175,7 @@ export class AuthService {
       throw new BadRequestException('Invalid invitation token');
     }
 
+    if (invitation.revokedAt) throw new BadRequestException('Invitation was revoked');
     if (invitation.acceptedAt) {
       throw new BadRequestException(
         'This invitation has already been used',
@@ -186,7 +197,7 @@ export class AuthService {
             id: invitation.id,
             tenantId: invitation.tenantId,
             tokenHash,
-            acceptedAt: null,
+            acceptedAt: null, revokedAt: null,
             expiresAt: {
               gt: new Date(),
             },
@@ -311,6 +322,7 @@ export class AuthService {
     tenantId: string;
     email: string;
     password: string;
+    code?: string;
   }) {
     const { tenantId, email, password } = body;
 
@@ -348,12 +360,19 @@ export class AuthService {
     const id = randomUUID();
     const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
     const response = await this.sessionResponse(user, id, 'Login successful');
-    await this.prisma.inTenant(user.tenantId, (tx) => tx.authSession.create({
+    await this.prisma.inTenant(user.tenantId, async tx => {
+      await lockWorkspace(tx, user.tenantId);
+      const current = await tx.user.findUnique({ where: { id: user.id } });
+      if (!current || current.passwordHash !== user.passwordHash || current.status !== 'ACTIVE')
+        throw new UnauthorizedException('Sign in again');
+      if (current.otpEnabled) await verifyCode(tx, current, body.code);
+      return tx.authSession.create({
       data: {
         id, tenantId: user.tenantId, userId: user.id,
         tokenHash: this.hashToken(refreshToken), expiresAt,
       },
-    }));
+    });
+    });
     return { response, refreshToken, expiresAt };
   }
 

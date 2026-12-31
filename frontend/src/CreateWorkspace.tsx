@@ -1,3 +1,5 @@
+import * as motion from "framer-motion/m";
+import { useMotionEffects } from "./lib/motion";
 import { useState } from "react";
 import axios from "axios";
 import api from "./lib/api";
@@ -10,6 +12,7 @@ const inputClass =
   "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm";
 
 export default function CreateWorkspace({ onBack, onCreated }: Props) {
+  const { press, reveal } = useMotionEffects();
   const [form, setForm] = useState({
     name: "",
     slug: "",
@@ -78,26 +81,34 @@ export default function CreateWorkspace({ onBack, onCreated }: Props) {
   if (created)
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-        <section className="w-full max-w-md rounded-2xl bg-white p-8 shadow">
+        <motion.section
+          key="created"
+          {...reveal}
+          className="w-full max-w-md rounded-2xl bg-white p-8 shadow"
+        >
           <h1 className="text-2xl font-bold">Workspace created</h1>
           <p className="mt-4 text-sm text-slate-600">
             Your company ID is {created.tenantId}. Continue to sign in with your
             owner account.
           </p>
-          <button
+          <motion.button
+            {...press}
             type="button"
             onClick={() => onCreated(created)}
             className="mt-6 rounded-lg bg-indigo-600 px-4 py-2 text-white"
           >
             Continue to sign in
-          </button>
-        </section>
+          </motion.button>
+        </motion.section>
       </main>
     );
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-      <section className="w-full max-w-md rounded-2xl bg-white p-8 shadow">
+      <motion.section
+        {...reveal}
+        className="w-full max-w-md rounded-2xl bg-white p-8 shadow"
+      >
         <h1 className="text-2xl font-bold">Create your workspace</h1>
         <p className="mt-2 text-sm text-slate-600">
           Set up your company and owner account.
@@ -181,13 +192,14 @@ export default function CreateWorkspace({ onBack, onCreated }: Props) {
               {error}
             </p>
           )}
-          <button
+          <motion.button
+            {...press}
             type="submit"
             disabled={loading}
             className="w-full rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white disabled:opacity-50"
           >
             {loading ? "Creating..." : "Create workspace"}
-          </button>
+          </motion.button>
           <button
             type="button"
             onClick={onBack}
@@ -196,7 +208,7 @@ export default function CreateWorkspace({ onBack, onCreated }: Props) {
             Back to sign in
           </button>
         </form>
-      </section>
+      </motion.section>
     </main>
   );
 }

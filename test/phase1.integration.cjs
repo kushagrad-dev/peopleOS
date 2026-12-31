@@ -21,7 +21,7 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
   const db = new PrismaClient({ datasources: { db: { url: database } } });
   const billingSecret = randomBytes(32).toString('hex');
   const server = spawn(process.execPath, ['dist/main.js'], {
-    env: { ...process.env, NODE_ENV: 'test', PORT: String(port), DATABASE_URL: database,
+    env: { ...process.env, NODE_ENV: 'test', MFA_KEY: randomBytes(32).toString('hex'), PORT: String(port), DATABASE_URL: database,
       JWT_SECRET: randomBytes(32).toString('hex'), FRONTEND_ORIGINS: origin,
       BILLING_SANDBOX_ENABLED: 'true', BILLING_SANDBOX_SECRET: billingSecret },
     stdio: ['ignore', 'ignore', 'inherit'],
@@ -56,6 +56,51 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
     assert.ok(ready, 'Backend did not start; migrate the test database and build first');
+    const extra = await workspace();
+    const post = async (path, body = {}, expected = 201) =>
+      (await request(path, { token: extra.token, method: 'POST', body, expected })).data;
+    const get = async path => (await request(path, { token: extra.token })).data;
+    assert.equal((await get('/leaves/balances/my')).profileRequired, true);
+    assert.equal((await post('/employees/data/link-owner')).linked, true);
+    const csv = 'employeeCode,fullName,workEmail,jobTitle,joiningDate\nA1,Synthetic Person,import@example.test,Analyst,2026-10-01';
+    const { previewId } = await post('/employees/data/import', { csv });
+    assert.ok(previewId);
+    assert.equal((await post('/employees/data/import', { csv, previewId })).imported, 1);
+    assert.equal((await post('/employees/data/import', { csv, previewId })).reused, true);
+    assert.equal((await get('/overview')).employees, 2);
+    const reservation = await post('/auth/invitations', { fullName: 'New person', email: 'invite@example.test', role: 'EMPLOYEE' });
+    assert.equal((await get('/billing')).seatsUsed, 3);
+    await post('/auth/invitations/' + reservation.invitation.id + '/revoke');
+    assert.equal((await get('/billing')).seatsUsed, 2);
+    await post('/auth/register', { invitationToken: reservation.invitationToken, password }, 400);
+    const shift = await post('/time/attendance/start');
+    await post('/time/attendance/start', {}, 409);
+    await post('/time/attendance/' + shift.id + '/end');
+    assert.ok((await get('/time/attendance')).shifts[0].end);
+    await post('/time/calendar/2030', { revision: 0, workingDays: [1,2,3,4,5], holidays: ['2030-01-01'] });
+    const leave = await post('/leaves', { leaveType: 'CASUAL', startDate: '2030-01-01', endDate: '2030-01-06', reason: 'Calendar' });
+    assert.equal(leave.leave.chargeDays, 3);
+    await post('/time/calendar/2030', { revision: 1, workingDays: [0,1,2,3,4,5,6], holidays: [] });
+    const balanceAfterEdit = await get('/leaves/balances/my?year=2030');
+    assert.equal(balanceAfterEdit.balances.find(b => b.leaveType === 'CASUAL').pendingDays, 3);
+    const allocationPath = '/leaves/balances/employee/' + leave.leave.employeeId;
+    const allocation = { year: 2030, leaveType: 'CASUAL', allowanceDays: 6 };
+    await post(allocationPath, allocation);
+    assert.equal((await get(allocationPath + '?year=2030')).entries[0].remaining, 3);
+    await post(allocationPath, { ...allocation, allowanceDays: 2 }, 409);
+    const { secret } = await post('/auth/security/setup', { password });
+    const { TOTP } = require('otpauth');
+    const { codes } = await post('/auth/security/confirm', { code: new TOTP({ secret }).generate() });
+    const credentials = { tenantId: extra.tenant, email: extra.email, password };
+    await post('/auth/login', credentials, 403);
+    await post('/auth/login', { ...credentials, code: codes[0] });
+    await post('/auth/login', { ...credentials, code: codes[0] }, 403);
+    assert.equal((await get('/auth/security')).otherSessions, 1);
+    await post('/auth/security/sign-out-others');
+    assert.equal((await get('/auth/security')).otherSessions, 0);
+    assert.equal(await db.workCalendar.count(), 0);
+    assert.equal(await db.attendance.count(), 0);
+
     const a = await workspace();
     const b = await workspace();
     assert.ok(a.cookie && b.cookie);

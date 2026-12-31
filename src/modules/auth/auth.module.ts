@@ -1,3 +1,4 @@
+import { AccountSecurityController } from './account-security';
 
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -29,7 +30,7 @@ import { RolesGuard } from './guards/roles.guard';
       },
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AccountSecurityController, AuthController],
   providers: [AuthService, JwtStrategy, JwtAuthGuard, RolesGuard, AuthRateLimitGuard],
   exports: [AuthService, JwtAuthGuard, RolesGuard],
 })

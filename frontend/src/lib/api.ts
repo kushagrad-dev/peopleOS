@@ -43,7 +43,7 @@ export function subscribeSession(listener: (user: User | null) => void) {
   return () => { listeners.delete(listener); };
 }
 
-export async function signIn(credentials: { tenantId: string; email: string; password: string }) {
+export async function signIn(credentials: { tenantId: string; email: string; password: string; code?: string }) {
   await withSessionLock(async () => {
     const { data } = await authApi.post<Session>('/auth/login', credentials);
     setSession(data);

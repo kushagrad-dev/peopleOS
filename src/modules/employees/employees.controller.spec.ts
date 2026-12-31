@@ -10,7 +10,7 @@ describe('EmployeesController', () => {
 
   const prismaMock = {
     inTenant: jest.fn(),
-    $queryRaw: jest.fn(),
+    $queryRaw: jest.fn().mockResolvedValue([{ count: 0 }]),
     subscription: { findUnique: jest.fn().mockResolvedValue(null) },
     auditEvent: { create: jest.fn() },
     employee: {

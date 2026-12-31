@@ -27,6 +27,8 @@ describe('LeavesController', () => {
   const prismaMock = {
     inTenant: jest.fn(),
     $queryRaw: jest.fn(),
+    employeeAllowance: { findMany: jest.fn().mockResolvedValue([]) },
+    workCalendar: { findFirst: jest.fn().mockResolvedValue(null) },
     leavePolicy: { findMany: jest.fn().mockResolvedValue([]) },
     user: { findMany: jest.fn().mockResolvedValue([]) },
     leaveNotification: { create: jest.fn(), createMany: jest.fn() },

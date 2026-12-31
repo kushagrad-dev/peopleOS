@@ -1,3 +1,5 @@
+import EmployeeLeaveBalances from "./EmployeeLeaveBalances";
+import Disclosure from "./Disclosure";
 import EmployeeStatusEditor from "./EmployeeStatusEditor";
 import { useEffect, useState } from "react";
 import axios from "axios";
@@ -282,7 +284,7 @@ export default function EmployeeDirectory({
           ))}
         </ul>
       )}
-      {showForm && (
+      <Disclosure open={showForm}>
         <form
           onSubmit={save}
           className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4"
@@ -388,8 +390,10 @@ export default function EmployeeDirectory({
             </button>
           </div>
         </form>
-      )}
+      </Disclosure>
       {showForm && editing && (
+        <>
+        <EmployeeLeaveBalances key={editing.id} employeeId={editing.id} employeeName={editing.fullName} onSaved={onChanged} />
         <EmployeeStatusEditor
           key={editing.id}
           id={editing.id}
@@ -408,6 +412,7 @@ export default function EmployeeDirectory({
             onChanged();
           }}
         />
+        </>
       )}
       {!error && (
         <DepartmentManager

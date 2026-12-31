@@ -4,7 +4,7 @@ import axios from "axios";
 import api from "./lib/api";
 import PolicyManager from "./PolicyManager";
 
-type Evidence = { id: string; title: string; excerpt: string };
+type Evidence = { revision: number; id: string; title: string; excerpt: string };
 type Answer = { answer: string; sources: Evidence[]; mode: string };
 type Settings = { enabled: boolean; configured: boolean };
 type Draft = { id: string; leaveType: string; startDate: string; endDate: string; reason: string; expiresAt: string };
@@ -94,7 +94,7 @@ export default function HrAssistant({ role, onSubmitted }: { role: string; onSub
       {answer && <div aria-live="polite" className="space-y-3 rounded-xl bg-slate-50 p-4">
         <p className="text-xs font-medium text-indigo-700">{answer.mode === "generated" ? "AI-generated summary — verify against sources" : "Policy search — source excerpts"}</p>
         <p className="whitespace-pre-wrap text-sm text-slate-800">{answer.answer}</p>
-        {answer.sources.map(source => <article key={source.id} className="rounded-lg border border-slate-200 bg-white p-3"><h3 className="font-medium text-slate-900">{source.title}</h3><p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{source.excerpt}</p></article>)}
+        {answer.sources.map(source => <article key={source.id} className="rounded-lg border border-slate-200 bg-white p-3"><h3 className="font-medium text-slate-900">{source.title}</h3><small>Revision {source.revision}</small><p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{source.excerpt}</p></article>)}
       </div>}
       <div className="flex flex-wrap gap-2">
         <button type="button" className={secondary} disabled={!!busy} onClick={() => read("my-leave")}>My leave summary</button>

@@ -2,20 +2,28 @@
 
 PeopleOS is a multi-tenant HR SaaS development MVP for lean HR teams. It uses NestJS, TypeScript, Prisma/PostgreSQL and React/Tailwind.
 
+## Verify the local release
+
+Run `./ops/local-stack.sh` and open [the local frontend](https://localhost:8443) on this computer. The [deployment guide](docs/DEPLOYMENT.md#local-https-release) covers the self-signed certificate and persistent volume. Use **New company? Create a workspace** with synthetic details, save the company ID, and sign in. Under **Settings**, link your employee profile to use leave and attendance. Configure an authenticator there if desired and save recovery codes privately.
+
 ## Implemented workflows
 
+- Role-specific navigation, Framer Motion transitions and reduced-motion support.
+- Attendance shifts, work calendars, leave charge snapshots and individual leave allocations.
+- Authenticator enrollment, recovery codes, session controls and invitation revocation.
+- CSV preview and import, personal and directory exports, and owner profile linking.
 - Workspace creation, invitation onboarding, role-based access, session restoration and logout.
 - Employee directory, department management, reversible archive/restore and audit history.
 - Leave requests, direct-report review, balances and in-app notifications.
 - Policy-grounded HR assistant with permission-checked reads and explicit leave confirmation.
-- Payroll preview, revision-bound human approval and employee-only printable payslips.
+- Payroll preview, revision-bound human approval and employee-only PDF and printable HTML payslips.
 - Subscription seat entitlements with synthetic signed events and a role-scoped plan UI.
 
 Payroll is preview-only. No automated disbursement, real subscription payments or live provider integration. The optional AI generation adapter is not live-validated. See [roadmap](docs/ROADMAP.md), [project log](docs/PROJECT_LOG.md) and [deployment guide](docs/DEPLOYMENT.md) for acceptance and limits.
 
 ## Local development
 
-Use Node.js 24 and an isolated PostgreSQL database. Configure untracked environment variables from .env.example. Apply migrations with an administrator connection, provision the restricted runtime role using ops/create-runtime-role.sql, and use its connection string for the API. Do not use production or real employee data for tests.
+Use Node.js 24 and an isolated PostgreSQL database. Configure untracked environment variables from .env.example. For authenticator setup, configure MFA_KEY as 64 random hexadecimal characters, separate from JWT_SECRET. Apply migrations with an administrator connection, provision the restricted runtime role using ops/create-runtime-role.sql, and use its connection string for the API. Do not use production or real employee data for tests.
 
 ```bash
 npm ci

@@ -179,6 +179,17 @@ function MyPayslips({ version }: { version: number }) {
       .catch(err => { if (active) setError(errorMessage(err)); });
     return () => { active = false; };
   }, [version, refresh]);
+  async function downloadPdf(slip: Payslip) {
+    try {
+      const { data } = await api.get<Blob>("/payroll/payslips/my/" + slip.id + "/pdf", { responseType: "blob" });
+      const url = URL.createObjectURL(data);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "payslip-" + slip.run.period + ".pdf";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch { setError("Could not download payslip."); }
+  }
   return <section className={panel}>
     <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-semibold">My payslips</h2>
       <button className={secondary} onClick={() => setRefresh(v => v + 1)}>Refresh payslips</button></div>
@@ -186,6 +197,7 @@ function MyPayslips({ version }: { version: number }) {
     {slips.map(slip => <article key={slip.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-3">
       <div><h3 className="font-medium">{slip.run.period}</h3><p className="text-sm text-slate-500">Net pay: {money(slip.netMinor, slip.currency)}</p></div>
       <button className={secondary} onClick={() => downloadPayslip(slip)}>Download payslip</button>
+      <button className={secondary} onClick={() => void downloadPdf(slip)}>Download PDF</button>
     </article>)}
     {!!slips.length && <p className="text-xs text-slate-500">Download a printable HTML payslip. It contains private salary information.</p>}
   </section>;

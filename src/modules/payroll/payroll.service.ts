@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import PDFDocument = require('pdfkit');
+import { StreamableFile, BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { EmployeeStatus, PayrollStatus, Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.services';
 import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator';
@@ -106,6 +107,30 @@ export class PayrollService {
       await recordAudit(tx, user, 'STATUS_CHANGED', 'PAYROLL_RUN', id, ['status', 'approvedAt']);
       return result(await this.findRun(tx, user.tenantId, id));
     });
+  }
+
+  async download(user: AuthenticatedUser, id: string) {
+    const slip = await this.prisma.inTenant(user.tenantId, async tx => {
+      const item = await tx.payrollItem.findFirst({
+        where: { id, tenantId: user.tenantId, employee: { userId: user.userId }, run: { status: PayrollStatus.APPROVED } },
+        include: { run: { select: { period: true } }, tenant: { select: { name: true } } },
+      });
+      if (!item) throw new NotFoundException('Payslip not found');
+      await tx.auditEvent.create({ data: { tenantId: user.tenantId, actorId: user.userId,
+        action: 'PDF_DOWNLOADED', entityType: 'PayrollItem', entityId: id } });
+      return item;
+    });
+    const doc = new PDFDocument({ size: 'A4', margin: 55 });
+    doc.fontSize(20).text(slip.tenant.name).moveDown()
+      .fontSize(15).text('Reviewed payslip • ' + slip.run.period).moveDown()
+      .fontSize(12).text(slip.employeeName + ' / ' + slip.employeeCode).moveDown();
+    for (const [label, amount] of Object.entries({ Base: slip.baseMinor, Allowances: slip.allowanceMinor,
+      Gross: slip.grossMinor, Deductions: slip.deductionMinor, 'Net pay': slip.netMinor })) {
+      doc.text(label + '   ' + slip.currency + ' ' + (amount / 100).toFixed(2)).moveDown(0.5);
+    }
+    doc.moveDown().fontSize(10).text('Payroll preview only. No funds have been transferred.');
+    doc.end();
+    return new StreamableFile(doc, { type: 'application/pdf', disposition: 'attachment; filename="payslip.pdf"' });
   }
 
   myPayslips(user: AuthenticatedUser) {

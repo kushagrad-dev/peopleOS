@@ -1,3 +1,4 @@
+import { chargeDays } from './time.controller';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { EmployeeStatus, LeaveRequestStatus, LeaveType, Role, UserStatus, type Prisma } from '@prisma/client';
 
@@ -23,20 +24,21 @@ export async function lockLeaves(tx: Prisma.TransactionClient, tenantId: string)
 
 export async function balances(tx: Prisma.TransactionClient, tenantId: string, employeeId: string, year: number) {
   checkYear(year);
-  const [policies, requests] = await Promise.all([
+  const [overrides, policies, requests] = await Promise.all([
+    tx.employeeAllowance.findMany({ where: { tenantId, employeeId, year } }),
     tx.leavePolicy.findMany({ where: { tenantId, year } }),
     tx.leaveRequest.findMany({
       where: { tenantId, employeeId, status: { in: reservedStatuses },
         startDate: { lte: new Date(Date.UTC(year, 11, 31)) },
         endDate: { gte: new Date(Date.UTC(year, 0, 1)) } },
-      select: { leaveType: true, startDate: true, endDate: true, status: true },
+      select: { chargesByYear: true, leaveType: true, startDate: true, endDate: true, status: true },
     }),
   ]);
   return Object.values(LeaveType).map(leaveType => {
-    const allowanceDays = policies.find(p => p.leaveType === leaveType)?.allowanceDays ?? null;
+    const allowanceDays = overrides.find(p => p.leaveType === leaveType)?.allowanceDays ?? policies.find(p => p.leaveType === leaveType)?.allowanceDays ?? null;
     const relevant = requests.filter(r => r.leaveType === leaveType);
     const total = (status: LeaveRequestStatus) => relevant.filter(r => r.status === status)
-      .reduce((sum, r) => sum + daysInYear(r.startDate, r.endDate, year), 0);
+      .reduce((sum, r) => sum + ((r.chargesByYear as Record<string, number> | null)?.[year] ?? daysInYear(r.startDate, r.endDate, year)), 0);
     const pendingDays = total(LeaveRequestStatus.PENDING);
     const approvedDays = total(LeaveRequestStatus.APPROVED);
     return { leaveType, allowanceDays, pendingDays, approvedDays,
@@ -49,13 +51,20 @@ export async function enforceBalance(tx: Prisma.TransactionClient, tenantId: str
   const first = checkYear(start.getUTCFullYear());
   const last = checkYear(end.getUTCFullYear());
   if (end.getTime() - start.getTime() >= 366 * DAY) throw new BadRequestException('Leave cannot exceed 366 calendar days');
-  if (leaveType === LeaveType.UNPAID) return;
+  const chargesByYear: Record<string, number> = {};
   for (let year = first; year <= last; year++) {
+    const calendar = await tx.workCalendar.findFirst({ where: { tenantId, year }, orderBy: { revision: 'desc' } });
+    chargesByYear[year] = chargeDays(calendar, new Date(Math.max(+start, Date.UTC(year, 0, 1))),
+      new Date(Math.min(+end, Date.UTC(year, 11, 31))));
+    if (leaveType === LeaveType.UNPAID) continue;
     const balance = (await balances(tx, tenantId, employeeId, year)).find(b => b.leaveType === leaveType)!;
-    if (balance.remainingDays !== null && daysInYear(start, end, year) > balance.remainingDays) {
+    if (balance.remainingDays !== null && chargesByYear[year] > balance.remainingDays) {
       throw new ConflictException(`Insufficient ${leaveType} leave balance for ${year}`);
     }
   }
+  const total = Object.values(chargesByYear).reduce((a,b) => a+b, 0);
+  if (!total) throw new BadRequestException('Select at least one working day');
+  return { chargesByYear, chargeDays: total };
 }
 
 export async function notifyReviewers(tx: Prisma.TransactionClient, tenantId: string, actorId: string,

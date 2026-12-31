@@ -126,7 +126,7 @@ export function LeaveNotifications({ version }: { version: number }) {
   }, [version, refresh]);
   async function read(id: string) {
     setBusy(id);
-    try { await api.patch("/leaves/notifications/" + id + "/read"); setRefresh(v => v + 1); }
+    try { await api.patch(id === "all" ? "/leaves/notifications/read-all" : "/leaves/notifications/" + id + "/read"); setRefresh(v => v + 1); }
     catch (err) { setError(errorMessage(err)); }
     finally { setBusy(""); }
   }
@@ -136,6 +136,7 @@ export function LeaveNotifications({ version }: { version: number }) {
       <button className="text-sm font-medium text-indigo-600" onClick={() => setRefresh(v => v + 1)}>Refresh notifications</button>
     </div>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+    {items.some(n => !n.readAt) && <button disabled={!!busy} className="text-sm font-medium text-indigo-600" onClick={() => void read("all")}>Mark all as read</button>}
     {!items.length && !error && <p className="text-sm text-slate-500">No notifications yet.</p>}
     <ul className="space-y-2">{items.map(n => <li key={n.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-3">
       <div><p className="text-sm font-medium">Leave request {n.event.toLowerCase()}</p><p className="text-xs text-slate-500">{new Date(n.createdAt).toLocaleString()}</p></div>

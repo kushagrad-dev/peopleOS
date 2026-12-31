@@ -1,5 +1,9 @@
 # Roadmap
 
+## Local integration update — 31 December 2026
+
+The current checkout extends the accepted phase baselines below. It includes the local HTTPS deployment, workspace navigation, authenticator and session controls, owner profile linking, invitation reservations and revocation, employee CSV import and exports, attendance, calendar-aware leave with individual allowances, policy revision numbers and PDF payslips. GitHub main remains the migration lineage. The older backup branch uses a different database schema and cannot be applied to this volume.
+
 ## Phase 0 — Foundation
 - [x] Repository scaffold and documentation
 - [x] Product brief and architecture choices
@@ -32,7 +36,7 @@ Phase 2 development acceptance: complete on 27 December 2026. Archived employees
 - [x] Employee request and manager decision (direct-report scope, HR oversight, no self-review)
 - [x] Notification events and workflow tests (transactional in-app notifications, PostgreSQL and Chromium)
 
-Phase 3 development acceptance: complete on 27 December 2026. Email delivery, accrual, carryover, regional holiday/work schedules and per-employee exceptions remain follow-ups.
+Phase 3 development acceptance: complete on 27 December 2026. Email delivery, accrual, carryover and multiple regional calendars remain follow-ups.
 
 ## Phase 4 — Virtual HR assistant
 - [x] Company policy knowledge ingestion (employee-visible text, HR publish/edit/archive UI)
@@ -63,8 +67,8 @@ Phase 5 development acceptance: complete on 27 December 2026 for payroll preview
 Phase 6 development acceptance: the local/staging MVP is scoped to the sandbox billing adapter and container verification. Production rejects sandbox changes and uses Starter only. No provider account or real payment flow, external hosting, or live operational acceptance.
 
 ## Post-MVP / go-live backlog
-- Attendance and work schedules, onboarding tasks and document management from the product vision.
-- Invitation/notification email delivery; leave accrual, holiday schedules and carryover.
+- Shift planning, onboarding tasks and document management from the product vision.
+- Invitation/notification email delivery; leave accrual and carryover.
 - Live AI model evaluation with privacy reviews and richer policy ingestion.
 - Payroll compliance, real payroll review and corrections, separate payments integration.
 - Production security/privacy review, distributed rate limiting, dependency audits, cross-browser/mobile/accessibility testing, data retention and backup drills.

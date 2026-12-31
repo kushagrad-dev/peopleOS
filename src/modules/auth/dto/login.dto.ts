@@ -1,6 +1,6 @@
 
 import {
-  IsEmail,
+  IsEmail, IsOptional, Matches,
   IsNotEmpty,
   IsString,
   IsUUID,
@@ -21,4 +21,8 @@ export class LoginDto {
   @MinLength(8)
   @MaxLength(72)
   password!: string;
+
+  @IsOptional()
+  @Matches(/^(?:[0-9]{6}|[a-f0-9]{24})$/)
+  code?: string;
 }

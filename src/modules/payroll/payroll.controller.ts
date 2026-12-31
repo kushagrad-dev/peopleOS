@@ -61,6 +61,12 @@ export class PayrollController {
     return this.payroll.approve(user, id, body.revision);
   }
 
+  @Get('payslips/my/:id/pdf')
+  @Header('Cache-Control', 'no-store')
+  download(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.payroll.download(user, id);
+  }
+
   @Get('payslips/my')
   @Header('Cache-Control', 'no-store')
   payslips(@CurrentUser() user: AuthenticatedUser) {

@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { motion } from "framer-motion";
+import { useMotionEffects } from "./lib/motion";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import axios from "axios";
 import api from "./lib/api";
@@ -9,6 +11,7 @@ type Invitation = {
 };
 
 export default function InviteUser({ role }: { role: string }) {
+  const { press, reveal } = useMotionEffects();
   const [form, setForm] = useState({
     fullName: "",
     email: "",
@@ -17,6 +20,36 @@ export default function InviteUser({ role }: { role: string }) {
   const [result, setResult] = useState<Invitation | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<
+    { id: string; email: string; role: string }[]
+  >([]);
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    api
+      .get("/auth/invitations", { signal: controller.signal })
+      .then((r) => setPending(r.data.invitations))
+      .catch(() => {
+        if (!controller.signal.aborted) setError("Unable to load invitations");
+      });
+    return () => controller.abort();
+  }, [revision]);
+  async function revoke(id: string) {
+    if (!window.confirm("Revoke this invitation? Its token will stop working."))
+      return;
+    setBusy(true);
+    try {
+      await api.post("/auth/invitations/" + id + "/revoke");
+      setRevision((v) => v + 1);
+      setError("");
+    } catch {
+      setError(
+        "Unable to revoke this invitation. Refresh the page and try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
   const roles =
     role === "OWNER"
       ? ["EMPLOYEE", "MANAGER", "HR_MANAGER", "ADMIN"]
@@ -61,7 +94,7 @@ export default function InviteUser({ role }: { role: string }) {
         Create an invitation for a new workspace user.
       </p>
       {result ? (
-        <div className="mt-4 space-y-3" role="status">
+        <motion.div {...reveal} className="mt-4 space-y-3" role="status">
           <p className="text-sm text-slate-700">
             Invitation created for {result.invitation.email}. This token is
             shown only once; share it securely with them. No email is sent
@@ -85,12 +118,13 @@ export default function InviteUser({ role }: { role: string }) {
             className="text-sm font-medium text-indigo-600 hover:underline"
             onClick={() => {
               setResult(null);
+              setRevision((v) => v + 1);
               setForm({ fullName: "", email: "", role: "EMPLOYEE" });
             }}
           >
             Done
           </button>
-        </div>
+        </motion.div>
       ) : (
         <form onSubmit={submit} className="mt-4 space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">
@@ -141,13 +175,37 @@ export default function InviteUser({ role }: { role: string }) {
               {error}
             </p>
           )}
-          <button
+          <motion.button
+            {...press}
             disabled={busy}
             className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
           >
             {busy ? "Creating..." : "Create invitation"}
-          </button>
+          </motion.button>
         </form>
+      )}
+      {!result && pending.length > 0 && (
+        <div className="mt-6 space-y-3">
+          <h3 className="font-semibold">Pending invitations</h3>
+          {pending.map((i) => (
+            <div
+              className="flex flex-wrap justify-between gap-2 text-sm"
+              key={i.id}
+            >
+              <span>
+                {i.email} · {i.role}
+              </span>
+              <button
+                type="button"
+                className="text-red-700"
+                disabled={busy}
+                onClick={() => void revoke(i.id)}
+              >
+                Revoke
+              </button>
+            </div>
+          ))}
+        </div>
       )}
     </section>
   );

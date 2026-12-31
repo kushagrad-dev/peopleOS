@@ -1,15 +1,9 @@
-import InviteUser from "./InviteUser";
+import { LazyMotion, MotionConfig, domAnimation } from "framer-motion";
+import * as motion from "framer-motion/m";
+import { useMotionEffects, useMotionReduced } from "./lib/motion";
 import CreateWorkspace from "./CreateWorkspace";
 import AcceptInvitation from "./AcceptInvitation";
-import MyLeaveRequests from "./MyLeaveRequests";
-import TeamLeaveRequests from "./TeamLeaveRequests";
-import EmployeeDirectory from "./EmployeeDirectory";
-import AuditLog from "./AuditLog";
-import HrAssistant from "./HrAssistant";
-import Payroll from "./Payroll";
-import Billing from "./Billing";
-import { LeaveBalances, LeaveSettings, LeaveNotifications } from "./LeaveWorkflow";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import axios from "axios";
 import {
   Building2,
@@ -20,97 +14,66 @@ import {
   Users,
   ShieldCheck,
 } from "lucide-react";
-import api, { refreshSession, signIn, signOut, subscribeSession } from "./lib/api";
-import type { User } from "./lib/api";
+import api, { signIn, signOut, refreshSession, subscribeSession } from "./lib/api";
 
-type DashboardStats = {
-  employees: number;
-  departments: number;
-  pendingLeaves: number;
-  totalLeaves: number;
-  systemStatus: string;
+// Load shared layout animations with the signed-in workspace.
+const Workspace = lazy(() => import("./Workspace"));
+
+type User = {
+  id: string;
+  tenantId: string;
+  fullName: string;
+  email: string;
+  role: string;
+  status: string;
 };
 
-const initialStats: DashboardStats = {
-  employees: 0,
-  departments: 0,
-  pendingLeaves: 0,
-  totalLeaves: 0,
-  systemStatus: "Checking...",
-};
+export default function App() {
+  const reduced = useMotionReduced();
+  return (
+    <MotionConfig reducedMotion="user" skipAnimations={reduced}>
+      <LazyMotion features={domAnimation}>
+        <Session />
+      </LazyMotion>
+    </MotionConfig>
+  );
+}
 
-function App() {
+function Session() {
+  const { press, reveal } = useMotionEffects();
   const [acceptingInvitation, setAcceptingInvitation] = useState(false);
   const [creatingWorkspace, setCreatingWorkspace] = useState(false);
   const [tenantId, setTenantId] = useState("");
   const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [recovering, setRecovering] = useState(false);
+  const [needsCode, setNeedsCode] = useState(false);
+  const [message, setMessage] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [restoring, setRestoring] = useState(true);
-  const [logoutError, setLogoutError] = useState("");
-  const [loggingOut, setLoggingOut] = useState(false);
-  const [stats, setStats] = useState(initialStats);
-  const [dashboardLoading, setDashboardLoading] = useState(false);
-  const [dashboardError, setDashboardError] = useState("");
-  const [overviewVersion, setOverviewVersion] = useState(0);
-  const [assistantLeaveVersion, setAssistantLeaveVersion] = useState(0);
   useEffect(() => {
-    // Remove the legacy browser-stored token; new access tokens stay in memory.
+    let cancelled = false;
     sessionStorage.removeItem("peopleos_token");
     const unsubscribe = subscribeSession(setUser);
-    let active = true;
-    void refreshSession().catch(() => undefined).finally(() => {
-      if (active) setRestoring(false);
-    });
-    return () => { active = false; unsubscribe(); };
-  }, []);
-  const isHR = !!user && ["OWNER", "ADMIN", "HR_MANAGER"].includes(user.role);
-  const canReview = isHR || user?.role === "MANAGER";
-  const canAudit = !!user && ["OWNER", "ADMIN"].includes(user.role);
-  useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    const loadOverview = async () => {
-      setDashboardLoading(true);
-      setDashboardError("");
-      try {
-        const [health, leave, employees, departments] = await Promise.all([
-          api.get<{ status: string }>("/health"),
-          api.get<{ totalRequests: number; leaves: { status: string }[] }>(
-            canReview ? "/leaves" : "/leaves/my",
-          ),
-          isHR
-            ? api.get<{ totalEmployees: number }>("/employees")
-            : Promise.resolve(null),
-          isHR
-            ? api.get<{ totalDepartments: number }>("/departments")
-            : Promise.resolve(null),
-        ]);
-        if (!cancelled)
-          setStats({
-            employees: employees?.data.totalEmployees ?? 0,
-            departments: departments?.data.totalDepartments ?? 0,
-            pendingLeaves: leave.data.leaves.filter(
-              (item) => item.status === "PENDING",
-            ).length,
-            totalLeaves: leave.data.totalRequests,
-            systemStatus:
-              health.data.status === "ok" ? "Online" : "Unavailable",
-          });
-      } catch {
-        if (!cancelled)
-          setDashboardError("Unable to load the overview. Please try again.");
-      } finally {
-        if (!cancelled) setDashboardLoading(false);
-      }
-    };
-    void loadOverview();
+    refreshSession()
+      .catch((err) => {
+        if (
+          !cancelled &&
+          (!axios.isAxiosError(err) || err.response?.status !== 401)
+        )
+          setError("Unable to restore your session. Please sign in.");
+      })
+      .finally(() => {
+        if (!cancelled) setRestoring(false);
+      });
     return () => {
       cancelled = true;
+      unsubscribe();
     };
-  }, [user, isHR, canReview, overviewVersion]);
+  }, []);
 
   async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -118,17 +81,42 @@ function App() {
     setLoading(true);
 
     try {
+      if (recovering) {
+        await api.post("/auth/recover", {
+          tenantId: tenantId.trim(),
+          email: email.trim(),
+          password,
+          code: code.trim(),
+        });
+        setRecovering(false);
+        setNeedsCode(true);
+        setPassword("");
+        setCode("");
+        setMessage(
+          "Password changed. Sign in with your new password and authenticator.",
+        );
+        return;
+      }
       await signIn({
         tenantId: tenantId.trim(),
         email: email.trim(),
         password,
+        ...(code.trim() ? { code: code.trim() } : {}),
       });
+
+
+      setCode("");
+      setMessage("");
+      setNeedsCode(false);
 
       setPassword("");
     } catch (err) {
       if (axios.isAxiosError(err)) {
+        if (err.response?.status === 403 && !recovering) setNeedsCode(true);
         setError(
-          err.response?.data?.message ||
+          (Array.isArray(err.response?.data?.message)
+            ? err.response?.data.message.join(" ")
+            : err.response?.data?.message) ||
             "Unable to connect. Please check your details and try again.",
         );
       } else {
@@ -140,176 +128,39 @@ function App() {
   }
 
   async function handleLogout() {
-    setLogoutError("");
-    setLoggingOut(true);
     try {
       await signOut();
+      window.history.replaceState(null, "", window.location.pathname);
+      setUser(null);
       setTenantId("");
       setEmail("");
       setPassword("");
-      setStats(initialStats);
     } catch {
-      setLogoutError("Unable to sign out. Please try again.");
-    } finally {
-      setLoggingOut(false);
+      window.alert("Unable to sign out. Please try again.");
     }
   }
-
-  if (restoring) {
-    return <main className="min-h-screen grid place-items-center bg-slate-50 text-slate-600" role="status">Restoring session...</main>;
-  }
-
-  if (user) {
+  if (restoring)
     return (
-      <main key={user.tenantId + ":" + user.id} className="min-h-screen bg-slate-50 px-3 py-5 sm:px-6">
-        <section className="mx-auto w-full max-w-6xl rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-8">
-          <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600 text-white">
-            <Building2 size={25} />
-          </div>
-          <p className="text-sm font-medium text-indigo-600">
-            PEOPLEOS WORKSPACE
-          </p>
-          <h1 className="mt-2 text-3xl font-bold text-slate-900">
-            Welcome, {user.fullName}
-          </h1>
-          <p className="mt-2 text-slate-500">
-            Manage your people and leave in one place.
-          </p>
-          <nav
-            aria-label="Workspace sections"
-            className="mt-6 flex flex-wrap gap-2"
-          >
-            <a
-              href="#overview"
-              className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Overview
-            </a>
-            {isHR && (
-              <a
-                href="#people"
-                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-              >
-                People
-              </a>
-            )}
-            <a
-              href="#leave"
-              className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Leave
-            </a>
-            <a href="#notifications" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Notifications</a>
-            {canAudit && <a href="#billing" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Subscription</a>}
-            {canAudit && <a href="#audit" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Audit history</a>}
-            <a href="#payroll" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">{canAudit ? "Payroll" : "Payslips"}</a>
-            <a href="#assistant" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">HR assistant</a>
-          </nav>
-
-          <div id="overview" className="mt-8" aria-live="polite">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-slate-900">Overview</h2>
-              <button
-                type="button"
-                onClick={() => setOverviewVersion((version) => version + 1)}
-                disabled={dashboardLoading}
-                className="text-sm font-medium text-indigo-600 disabled:opacity-50"
-              >
-                Refresh
-              </button>
-            </div>
-            {dashboardLoading ? (
-              <p className="mt-4 text-sm text-slate-500">Loading overview...</p>
-            ) : dashboardError ? (
-              <p role="alert" className="mt-4 text-sm text-red-700">
-                {dashboardError}
-              </p>
-            ) : (
-              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {[
-                  ...(isHR
-                    ? [
-                        { label: "Employees", value: stats.employees },
-                        { label: "Departments", value: stats.departments },
-                      ]
-                    : []),
-                  {
-                    label: canReview ? "Pending requests" : "My pending requests",
-                    value: stats.pendingLeaves,
-                  },
-                  {
-                    label: canReview ? "Leave requests" : "My leave requests",
-                    value: stats.totalLeaves,
-                  },
-                  { label: "API status", value: stats.systemStatus },
-                ].map(({ label, value }) => (
-                  <div
-                    key={label}
-                    className="rounded-xl border border-slate-200 p-4"
-                  >
-                    <p className="text-sm text-slate-500">{label}</p>
-                    <p className="mt-1 text-xl font-semibold text-slate-900">
-                      {value}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-          {isHR && (
-            <div id="people">
-              <EmployeeDirectory
-                onChanged={() => setOverviewVersion((version) => version + 1)}
-              />
-              <InviteUser role={user.role} />
-            </div>
-          )}
-          <div id="leave" className="mt-8 space-y-4">
-            <LeaveBalances version={overviewVersion} />
-            {isHR && <LeaveSettings version={overviewVersion} onChanged={() => setOverviewVersion(v => v + 1)} />}
-            <MyLeaveRequests key={assistantLeaveVersion}
-              onChanged={() => setOverviewVersion((version) => version + 1)}
-            />
-            {canReview && (
-              <TeamLeaveRequests
-                key={overviewVersion}
-                onChanged={() => setOverviewVersion((version) => version + 1)}
-              />
-            )}
-            <LeaveNotifications version={overviewVersion} />
-          </div>
-
-          <Payroll canManage={canAudit} version={overviewVersion} onChanged={() => setOverviewVersion(v => v + 1)} />
-          <HrAssistant role={user.role} onSubmitted={() => { setAssistantLeaveVersion(v => v + 1); setOverviewVersion(v => v + 1); }} />
-          {canAudit && <Billing canChange={user.role === "OWNER"} version={overviewVersion} onChanged={() => setOverviewVersion(v => v + 1)} />}
-          {canAudit && <AuditLog version={overviewVersion} />}
-          <div className="mt-8 space-y-4 rounded-xl bg-slate-50 p-5">
-            <div className="flex items-center gap-3 text-slate-700">
-              <Mail size={18} className="text-slate-400" />
-              <span>{user.email}</span>
-            </div>
-            <div className="flex items-center gap-3 text-slate-700">
-              <ShieldCheck size={18} className="text-slate-400" />
-              <span>Role: {user.role}</span>
-            </div>
-            <div className="flex items-center gap-3 text-slate-700">
-              <Users size={18} className="text-slate-400" />
-              <span>Status: {user.status}</span>
-            </div>
-          </div>
-
-          <button
-            onClick={() => void handleLogout()}
-            disabled={loggingOut}
-            className="mt-7 w-full rounded-xl border border-slate-300 px-4 py-3 font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
-            Sign out
-          </button>
-          {logoutError && <p role="alert" className="mt-2 text-sm text-red-700">{logoutError}</p>}
-        </section>
+      <main
+        role="status"
+        className="min-h-screen flex items-center justify-center"
+      >
+        Restoring session...
       </main>
     );
-  }
+
+  if (user)
+    return (
+      <Suspense
+        fallback={
+          <main className="grid min-h-screen place-items-center" role="status">
+            Opening workspace…
+          </main>
+        }
+      >
+        <Workspace user={user} logout={handleLogout} />
+      </Suspense>
+    );
   if (creatingWorkspace)
     return (
       <CreateWorkspace
@@ -350,7 +201,7 @@ function App() {
           <span className="text-2xl font-bold tracking-tight">PeopleOS</span>
         </div>
 
-        <div className="relative max-w-lg">
+        <motion.div {...reveal} className="relative max-w-lg">
           <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm text-indigo-200">
             <span className="h-2 w-2 rounded-full bg-emerald-400" />
             Your people. One workspace.
@@ -380,16 +231,16 @@ function App() {
               </p>
             </div>
           </div>
-        </div>
+        </motion.div>
 
-        <p className="relative text-sm text-slate-500">
+        <p className="relative text-sm text-slate-400">
           © 2026 PeopleOS. All rights reserved.
         </p>
       </section>
 
       {/* Login panel */}
       <section className="flex items-center justify-center px-6 py-12 sm:px-12">
-        <div className="w-full max-w-md">
+        <motion.div {...reveal} className="w-full max-w-md">
           <div className="mb-10 flex items-center gap-3 lg:hidden">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white">
               <Building2 size={22} />
@@ -402,10 +253,12 @@ function App() {
               Welcome back
             </p>
             <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
-              Sign in to your workspace
+              {recovering ? "Reset your password" : "Sign in to your workspace"}
             </h2>
             <p className="mt-3 text-slate-500">
-              Enter your company and account details to continue.
+              {recovering
+                ? "Use a saved recovery code from two-step setup. You will still need your authenticator or another code to sign in."
+                : "Enter your company and account details to continue."}
             </p>
           </div>
 
@@ -463,7 +316,7 @@ function App() {
                 htmlFor="password"
                 className="mb-2 block text-sm font-semibold text-slate-700"
               >
-                Password
+                {recovering ? "New password" : "Password"}
               </label>
               <div className="relative">
                 <LockKeyhole
@@ -474,7 +327,11 @@ function App() {
                   id="password"
                   type="password"
                   required
-                  autoComplete="current-password"
+                  autoComplete={
+                    recovering ? "new-password" : "current-password"
+                  }
+                  minLength={8}
+                  maxLength={72}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
@@ -483,33 +340,72 @@ function App() {
               </div>
             </div>
 
+            {(needsCode || recovering) && (
+              <motion.label
+                {...reveal}
+                className="block text-sm font-semibold text-slate-700"
+              >
+                {recovering
+                  ? "Recovery code"
+                  : "Authenticator or recovery code"}
+                <input
+                  required
+                  className="mt-2 block w-full rounded-xl border border-slate-300 px-4 py-3"
+                  autoComplete="one-time-code"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  maxLength={24}
+                />
+              </motion.label>
+            )}
+            {message && (
+              <motion.p {...reveal} role="status">
+                {message}
+              </motion.p>
+            )}
             {error && (
-              <div
+              <motion.div
+                {...reveal}
                 role="alert"
                 className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
               >
                 {error}
-              </div>
+              </motion.div>
             )}
 
-            <button
+            <motion.button
+              {...press}
               type="submit"
               disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3.5 font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3.5 font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? (
                 <>
-                  <Loader2 size={19} className="animate-spin" />
+                  <Loader2 size={19} className="motion-safe:animate-spin" />
                   Signing in...
                 </>
               ) : (
                 <>
-                  Sign in to PeopleOS
+                  {recovering ? "Reset password" : "Sign in to PeopleOS"}
                   <ArrowRight size={19} />
                 </>
               )}
-            </button>
+            </motion.button>
           </form>
+          <button
+            className="mx-auto mt-4 block text-sm font-medium text-indigo-700"
+            type="button"
+            onClick={() => {
+              setRecovering(!recovering);
+              setNeedsCode(false);
+              setPassword("");
+              setError("");
+              setCode("");
+              setMessage("");
+            }}
+          >
+            {recovering ? "Back to sign in" : "Reset with a recovery code"}
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -531,13 +427,11 @@ function App() {
             New company? Create a workspace
           </button>
 
-          <p className="mt-8 text-center text-sm text-slate-400">
+          <p className="mt-8 text-center text-sm text-slate-600">
             Secure access to your company workspace.
           </p>
-        </div>
+        </motion.div>
       </section>
     </main>
   );
 }
-
-export default App;

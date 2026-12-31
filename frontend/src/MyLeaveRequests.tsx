@@ -1,3 +1,4 @@
+import Disclosure from "./Disclosure";
 import { useEffect, useState, type FormEvent } from "react";
 import axios from "axios";
 import api from "./lib/api";
@@ -134,7 +135,7 @@ export default function MyLeaveRequests({
           {open ? "Close" : "Request leave"}
         </button>
       </div>
-      {open && (
+      <Disclosure open={open}>
         <form
           onSubmit={submit}
           className="grid gap-4 rounded-lg bg-slate-50 p-4 sm:grid-cols-2"
@@ -199,7 +200,7 @@ export default function MyLeaveRequests({
             </button>
           </div>
         </form>
-      )}
+      </Disclosure>
       {loadError && (
         <p role="alert" className="text-sm text-red-600">
           {loadError}

@@ -33,7 +33,7 @@ export class AssistantService {
       return await this.prisma.inTenant(user.tenantId, async tx => {
         const where = { id, tenantId: user.tenantId, archivedAt: null };
         if (id) {
-          const result = await tx.policyDocument.updateMany({ where, data: { title: body.title, content: body.content } });
+          const result = await tx.policyDocument.updateMany({ where, data: { title: body.title, content: body.content, revision: { increment: 1 } } });
           if (result.count !== 1) throw new NotFoundException('Policy not found');
         }
         const policy = id ? await tx.policyDocument.findFirstOrThrow({ where })
@@ -81,8 +81,8 @@ export class AssistantService {
     if (!terms.length) return { answer: 'Please ask a more specific policy question.', sources: [], mode: 'extractive' };
     const query = terms.join(' OR ');
     const result = await this.prisma.inTenant(user.tenantId, async tx => {
-      const policies = await tx.$queryRaw<{ id: string; title: string; content: string }[]>`
-        SELECT id, title, content FROM "PolicyDocument"
+      const policies = await tx.$queryRaw<{ id: string; title: string; content: string; revision: number }[]>`
+        SELECT id, title, content, revision FROM "PolicyDocument"
         WHERE "tenantId" = ${user.tenantId}::uuid AND "archivedAt" IS NULL
           AND to_tsvector('english', title || ' ' || content) @@ websearch_to_tsquery('english', ${query})
         ORDER BY ts_rank(to_tsvector('english', title || ' ' || content), websearch_to_tsquery('english', ${query})) DESC, id
@@ -91,7 +91,7 @@ export class AssistantService {
       const tenant = body.useModel ? await tx.tenant.findUnique({ where: { id: user.tenantId }, select: { assistantAiEnabled: true } }) : null;
       return { policies, enabled: tenant?.assistantAiEnabled === true };
     });
-    const sources = result.policies.map(({ id, title, content }) => ({ id, title, excerpt: policyExcerpt(content, terms) }));
+    const sources = result.policies.map(({ id, title, content, revision }) => ({ id, title, revision, excerpt: policyExcerpt(content, terms) }));
     if (!sources.length) return { answer: 'No matching published policy was found. Ask your HR team.', sources, mode: 'extractive' };
     const generated = body.useModel && result.enabled ? await synthesize(body.question, sources) : null;
     return {

@@ -69,7 +69,7 @@ export async function submitLeave(tx: Prisma.TransactionClient, user: Authentica
     );
   }
 
-  await enforceBalance(tx, user.tenantId, employee.id, body.leaveType, startDate, endDate);
+  const charges = await enforceBalance(tx, user.tenantId, employee.id, body.leaveType, startDate, endDate);
   const leave = await tx.leaveRequest.create({
     data: {
       tenantId: user.tenantId,
@@ -78,6 +78,7 @@ export async function submitLeave(tx: Prisma.TransactionClient, user: Authentica
       startDate,
       endDate,
       reason,
+      ...charges,
     },
   });
 

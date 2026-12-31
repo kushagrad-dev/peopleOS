@@ -12,3 +12,7 @@ GRANT SELECT, INSERT, UPDATE ON "SalaryStructure", "PayrollRun" TO peopleos_runt
 GRANT SELECT, INSERT, DELETE ON "PayrollItem" TO peopleos_runtime;
 GRANT SELECT, INSERT, UPDATE ON "Subscription" TO peopleos_runtime;
 GRANT SELECT, INSERT ON "BillingEvent" TO peopleos_runtime;
+
+GRANT SELECT, INSERT ON "WorkCalendar" TO peopleos_runtime;
+GRANT SELECT, INSERT, UPDATE ON "Attendance" TO peopleos_runtime;
+GRANT SELECT, INSERT, UPDATE ON "EmployeeAllowance" TO peopleos_runtime;

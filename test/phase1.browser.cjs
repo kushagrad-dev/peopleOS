@@ -40,7 +40,7 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     });
     assert.equal(created.status, 201);
     const { tenant } = await created.json();
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({ headless: true, channel: process.env.PEOPLEOS_BROWSER_CHANNEL });
     const context = await browser.newContext();
     const page = await context.newPage();
     const login = (tab) => tab.getByRole('button', { name: 'Sign in to PeopleOS' });
@@ -52,6 +52,11 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     await page.getByPlaceholder('Enter your password').fill(password);
     await login(page).click();
     await welcome(page).waitFor();
+    async function visit(tab, route) {
+      await tab.locator('nav a[href="#' + route + '"]').click();
+      await tab.waitForLoadState('networkidle');
+    }
+    await visit(page, 'people');
     // Exercise the actual employee and department UI against the isolated API.
     await page.getByRole('button', { name: 'Add department' }).click();
     const departmentForm = page.locator('form').filter({ has: page.getByRole('heading', { name: 'New department' }) });
@@ -93,11 +98,13 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     await row.waitFor({ state: 'hidden' });
     await page.getByRole('button', { name: 'Current employees' }).click();
     await row.getByText(/EXITED/).waitFor();
+    await visit(page, 'settings');
     const audit = page.locator('#audit');
     await audit.getByText('EMPLOYEE · ARCHIVED', { exact: true }).waitFor();
     await audit.getByText('EMPLOYEE · RESTORED', { exact: true }).waitFor();
 
     // The policy library is published by an HR role and read by an invited employee.
+    await visit(page, 'assistant');
     const assistant = page.locator('#assistant');
     await assistant.getByLabel('Policy title').fill('Browser volunteering');
     await assistant.getByLabel('Policy text').fill('Employees may request two days for volunteering.');
@@ -109,6 +116,7 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     await assistant.getByRole('button', { name: 'Team summary' }).click();
     await assistant.getByText('pendingLeaves', { exact: true }).waitFor();
 
+    await visit(page, 'overview');
     const cookie = (await context.cookies()).find((item) => item.name === 'peopleos_refresh');
     assert.ok(cookie?.httpOnly);
     assert.equal(cookie.sameSite, 'Lax');
@@ -140,14 +148,14 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     await login(guest).click();
     await guest.getByRole('heading', { name: 'Welcome, Browser Invited' }).waitFor();
     assert.equal(await guest.getByRole('link', { name: 'Audit history' }).count(), 0);
-    assert.equal(await guest.getByRole('link', { name: 'People' }).count(), 0);
+    assert.equal(await guest.getByRole('link', { name: 'People', exact: true }).count(), 0);
     // Configure leave allowance with the real HR UI before submitting a draft.
     const managerEmail = 'browser-manager@example.test';
     const managerInvite = await fetch(api + '/auth/invitations', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken }, body: JSON.stringify({ fullName: 'Browser Manager', email: managerEmail, role: 'MANAGER' }) });
     assert.equal(managerInvite.status, 201);
     const managerRegistration = await fetch(api + '/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ invitationToken: (await managerInvite.json()).invitationToken, password }) });
     assert.equal(managerRegistration.status, 201);
-    await page.locator('#overview').getByRole('button', { name: 'Refresh', exact: true }).click();
+    await visit(page, 'team-leave');
     await page.getByLabel('Reporting employee').locator('option').filter({ hasText: 'Browser Invited' }).waitFor({ state: 'attached' });
     await page.getByLabel('Reporting employee').selectOption({ label: 'Browser Invited' });
     await page.getByLabel('Reporting manager').selectOption({ label: 'Browser Manager' });
@@ -158,8 +166,10 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     await page.getByLabel('Allowance days').fill('3');
     await page.getByRole('button', { name: 'Save allowance' }).click();
     await page.getByText('Leave allowance saved.', { exact: true }).waitFor();
+    await visit(guest, 'leave');
     await guest.getByLabel('Balance year').selectOption('2030');
     await guest.getByText('3 days left', { exact: true }).waitFor();
+    await visit(guest, 'assistant');
     const guestAssistant = guest.locator('#assistant');
     assert.equal(await guestAssistant.getByRole('heading', { name: 'Published policies' }).count(), 0);
     assert.equal(await guestAssistant.getByRole('button', { name: 'Team summary' }).count(), 0);
@@ -175,6 +185,8 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     await guestAssistant.getByText('Leave request submitted for review.', { exact: true }).waitFor();
     await guestAssistant.getByRole('button', { name: 'My leave summary' }).click();
     await guestAssistant.getByText('PENDING', { exact: true }).waitFor();
+    await visit(guest, 'leave');
+    await guest.getByLabel('Balance year').selectOption('2030');
     await guest.getByText('1 day left', { exact: true }).waitFor();
     const managerContext = await browser.newContext();
     const managerPage = await managerContext.newPage();
@@ -184,8 +196,9 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     await managerPage.getByPlaceholder('Enter your password').fill(password);
     await login(managerPage).click();
     await managerPage.getByRole('heading', { name: 'Welcome, Browser Manager' }).waitFor();
-    assert.equal(await managerPage.getByRole('link', { name: 'People' }).count(), 0);
+    assert.equal(await managerPage.getByRole('link', { name: 'People', exact: true }).count(), 0);
     assert.equal(await managerPage.getByRole('heading', { name: 'Leave settings' }).count(), 0);
+    await visit(managerPage, 'team-leave');
     const team = managerPage.locator('section').filter({ has: managerPage.getByRole('heading', { name: 'Team leave requests', exact: true }) }).last();
     const requestCard = team.locator('article').filter({ hasText: 'Browser draft test' });
     await requestCard.getByRole('button', { name: 'Approve', exact: true }).click();
@@ -195,6 +208,9 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     await notification.getByRole('button', { name: 'Mark as read' }).click();
     await notification.getByText('Read', { exact: true }).waitFor();
     // Payroll preview and employee-only approved payslip in real Chromium.
+    await visit(page, 'payroll');
+    await visit(guest, 'payroll');
+    await visit(managerPage, 'payroll');
     const adminPayroll = page.locator('#payroll');
     const employeePayroll = guest.locator('#payroll');
     const managerPayroll = managerPage.locator('#payroll');
@@ -232,10 +248,17 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     const printSlip = await require('node:fs/promises').readFile(await download.path(), 'utf8');
     assert.ok(printSlip.includes('Browser Invited') && printSlip.replace(/\s/g, ' ').includes('INR 1,050.00'));
     assert.ok(!printSlip.includes('Browser Manager'));
+    const pdf = guest.waitForEvent('download');
+    await employeePayroll.getByRole('button', { name: 'Download PDF' }).click();
+    const pdfBytes = await require('node:fs/promises').readFile(await (await pdf).path());
+    assert.equal(pdfBytes.subarray(0, 5).toString(), '%PDF-');
     await managerPayroll.getByRole('button', { name: 'Refresh payslips' }).click();
     await managerPayroll.getByText('Net pay: INR 1,500.00', { exact: true }).waitFor();
     assert.equal(await managerPayroll.getByText('Net pay: INR 1,050.00', { exact: true }).count(), 0);
     // Owner-only plan selection, actual API entitlement and restricted portal.
+    await visit(page, 'settings');
+    await visit(guest, 'settings');
+    await visit(managerPage, 'settings');
     const billing = page.locator('#billing');
     await billing.getByRole('heading', { name: 'Starter plan active' }).waitFor();
     assert.equal(await guest.locator('#billing').count(), 0);
@@ -246,7 +269,7 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     await billing.getByRole('heading', { name: 'Growth plan active' }).waitFor();
     await managerContext.close();
     await isolated.close();
-    await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await Promise.all([login(page).waitFor(), login(second).waitFor()]);
     assert.ok(!(await context.cookies()).some((item) => item.name === 'peopleos_refresh'));
     await page.reload();
