@@ -21,6 +21,10 @@ MFA_KEY=$(openssl rand -hex 32)
 FRONTEND_ORIGINS=https://localhost:8443
 VARS
 fi
+if ! grep -q '^RECORD_KEYS=' "$dir/config"; then
+  printf '\nRECORD_KEYS=%s\n' "$(openssl rand -hex 32)" >> "$dir/config"
+fi
+unset RECORD_KEYS RECORD_RETENTION_DAYS CLAMD_HOST
 # Never let a development or hosted connection string override this stack.
 unset STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET STRIPE_RETURN_ORIGIN STRIPE_GROWTH_PRICE STRIPE_SCALE_PRICE STRIPE_TRIAL_DAYS OPENAI_API_KEY OPENAI_MODEL PEOPLEOS_AI_ENABLED SMTP_URL MAIL_FROM PEOPLEOS_DB_ADMIN_PASSWORD PEOPLEOS_MIGRATION_DATABASE_URL PEOPLEOS_RUNTIME_DATABASE_URL JWT_SECRET MFA_KEY FRONTEND_ORIGINS
 stack() {
@@ -73,7 +77,7 @@ runtime=$(sed -n 's|^PEOPLEOS_RUNTIME_DATABASE_URL=postgresql://peopleos_runtime
   grep -v '^CREATE ROLE' ops/create-runtime-role.sql
   printf "\nALTER ROLE peopleos_runtime PASSWORD '%s';\nCOMMIT;\n" "$runtime"
 } | stack exec -T db psql -X -v ON_ERROR_STOP=1 -U peopleos_admin -d peopleos
-stack up -d --wait api web backup
+stack up -d --wait --wait-timeout 240 api web backup scanner
 stack exec -T backup bash /snapshot.sh save
 curl --silent --show-error --fail --retry 8 --retry-connrefused --cacert "$dir/local.crt" https://localhost:8443/api/health/database
 printf '\nPeopleOS is running at https://localhost:8443\n'

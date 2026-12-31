@@ -1,6 +1,8 @@
 import { useState, useEffect, type FormEvent } from "react";
 import api from "./lib/api";
 type Entry = {
+  canRedact?: boolean;
+  redactedAt?: string;
   id: string;
   kind: string;
   title: string;
@@ -38,7 +40,7 @@ export default function Records({ employeeId }: { employeeId: string }) {
       choose("Onboarding");
       refresh((n) => n + 1);
     } catch {
-      fail("Check the fields, document size and any open checklists.");
+      fail("Check the fields, document format and open checklists. Uploads require a successful malware scan.");
     } finally {
       wait(false);
     }
@@ -129,7 +131,13 @@ export default function Records({ employeeId }: { employeeId: string }) {
           </strong>{" "}
           {r.due?.slice(0, 10)}
           <p className="whitespace-pre-wrap">{r.notes}</p>
-          {["Document", "Experience", "Offer"].includes(r.kind) && (
+          {r.canRedact && <button disabled={busy} className="text-red-700" onClick={async()=>{
+            if(!window.confirm("Permanently remove this record’s title, notes and file? The audit history remains."))return;
+            wait(true);
+            try { await api.post(path+"/"+r.id+"/redact"); refresh(n=>n+1); }
+            catch { fail("Could not redact record."); } finally {wait(false);}
+          }}>Redact expired record</button>}
+          {!r.redactedAt && ["Document", "Experience", "Offer"].includes(r.kind) && (
             <button
               className="mr-4 text-indigo-700"
               disabled={busy}

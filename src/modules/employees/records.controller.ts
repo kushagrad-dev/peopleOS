@@ -13,6 +13,8 @@ import {
   UseGuards,
   UseInterceptors,
 } from "@nestjs/common";
+import { randomUUID } from 'node:crypto';
+import { protect, reveal, scanDocument } from './record-privacy';
 import { screenPdf } from "./pdf-screen";
 import { FileInterceptor } from "@nestjs/platform-express";
 import {
@@ -33,6 +35,11 @@ import {
   AuthenticatedUser,
 } from "../auth/decorators/current-user.decorator";
 import { db, WorkspaceInterceptor } from "../../prisma/workspace";
+
+function retentionCutoff() {
+  const days=Number(process.env.RECORD_RETENTION_DAYS);
+  return Number.isInteger(days) && days>=1 && days<=36500 ? new Date(Date.now()-days*86400000):null;
+}
 
 const tasks = {
   Onboarding: [
@@ -83,15 +90,35 @@ export class RecordsController {
     });
   }
   @Get()
-  list(
+  async list(
     @CurrentUser() user: AuthenticatedUser,
     @Param("employeeId", ParseUUIDPipe) employeeId: string,
   ) {
-    return db().employeeRecord.findMany({
+    const rows = await db().employeeRecord.findMany({
       where: { tenantId: user.tenantId, employeeId },
       omit: { file: true },
       orderBy: { createdAt: "desc" },
     });
+    const cutoff = retentionCutoff();
+    return rows.map(row=>({
+      ...row, keyId:undefined, notes:reveal(row).notes,
+      canRedact:user.role===Role.OWNER && !row.redactedAt && !!cutoff && row.createdAt<cutoff,
+    }));
+  }
+  @Post(":id/redact")
+  @Roles(Role.OWNER)
+  async redact(@CurrentUser() user:AuthenticatedUser, @Param("employeeId",ParseUUIDPipe) employeeId:string,
+    @Param("id",ParseUUIDPipe) id:string) {
+    const cutoff=retentionCutoff();
+    if(!cutoff || user.role!==Role.OWNER)throw new ConflictException("Retention is disabled");
+    const now=new Date();
+    const result=await db().employeeRecord.updateMany({
+      where:{id,employeeId,tenantId:user.tenantId,redactedAt:null,createdAt:{lt:cutoff}},
+      data:{notes:"",title:"Redacted",file:null,keyId:null,due:null,completedAt:now,redactedAt:now},
+    });
+    if(!result.count)throw new NotFoundException();
+    await this.audit(user,id,"REDACTED");
+    return {redacted:true};
   }
   @Post()
   @UseInterceptors(
@@ -119,7 +146,7 @@ export class RecordsController {
         : !!file
     )
       throw new BadRequestException("Attach a PDF only for a document");
-    if (file) await screenPdf(file.buffer);
+    if (file) { await scanDocument(file.buffer); await screenPdf(file.buffer); }
     if (kind === "Probation" && !input.due)
       throw new BadRequestException("Choose a review date");
     const due = input.due ? new Date(input.due) : null;
@@ -133,14 +160,14 @@ export class RecordsController {
     )
       throw new ConflictException("Complete the existing checklist first");
     for (const item of checklist ?? [title]) {
+      const id=randomUUID();
       const record = await db().employeeRecord.create({
         data: {
           ...scope,
           kind,
           title: item,
-          notes,
-          due,
-          file: file ? new Uint8Array(file.buffer) : undefined,
+          id, due,
+          ...protect({...scope,id},notes,file?.buffer),
         },
         select: { id: true },
       });
@@ -180,16 +207,18 @@ export class RecordsController {
         },
       },
     });
-    if (!row || !["Offer", "Experience", "Document"].includes(row.kind))
+    if (!row || row.redactedAt || !["Offer", "Experience", "Document"].includes(row.kind))
       throw new NotFoundException();
     await this.audit(user, id, "DOWNLOADED");
     const opts = {
       type: "application/pdf",
       disposition: 'attachment; filename="employee-record.pdf"',
     };
-    if (row.file) {
-      await screenPdf(row.file);
-      return new StreamableFile(row.file, opts);
+    const {notes,file}=reveal(row);
+    if (file) {
+      await scanDocument(file);
+      await screenPdf(file);
+      return new StreamableFile(file, opts);
     }
     const doc = new PDFDocument({ size: "A4" });
     doc
@@ -203,7 +232,7 @@ export class RecordsController {
       .text(row.employee.fullName)
       .text(row.employee.jobTitle ?? "")
       .moveDown()
-      .text(row.notes)
+      .text(notes)
       .moveDown()
       .text("Draft for review");
     doc.end();

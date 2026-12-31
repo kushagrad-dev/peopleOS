@@ -52,6 +52,9 @@ services:
       STRIPE_TRIAL_DAYS: ${STRIPE_TRIAL_DAYS:-}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-no-reply@peopleos.test}
+      RECORD_KEYS: ${RECORD_KEYS:-}
+      RECORD_RETENTION_DAYS: ${RECORD_RETENTION_DAYS:-0}
+      CLAMD_HOST: ${CLAMD_HOST:-}
       MFA_KEY: ${MFA_KEY:-}
       JWT_SECRET: ${JWT_SECRET:?required}
       FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:?required}

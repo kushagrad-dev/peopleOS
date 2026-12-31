@@ -651,3 +651,7 @@ Deployed 21 migrations and verified five healthy services, job index freshness, 
 ## Phase 16 account protections and private error handling — 1 January 2027
 
 New passwords require 12 characters and pass common-pattern checks with optional local SHA-256 denylist support. Owners enrolled in MFA can require enrollment for administrators and HR. Added graduated delays, sign-in alerts at five failed passwords, 30-minute server inactivity limits, origin checks on production login and redacted internal errors. Builds, lint, 64 unit tests and isolated integration passed. The final error filter is included in the next full regression.
+
+## Phase 17 protect records and scan attachments — 1 January 2027
+
+Notes and attachments now use authenticated encryption with workspace, employee, record and field binding. Added scoped key rotation and owner-only redaction of expired contents, disabled by default. Uploads stay in memory pending ClamAV and PDF checks, with failures blocking storage or download. Verified the isolated API with a local scanner, record confidentiality, 65 unit tests and the signed local audit checkpoint. The initial release contains zero audit rows. The checkpoint needs separate protection against loss of the host.

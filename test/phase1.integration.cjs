@@ -21,7 +21,7 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
   const db = new PrismaClient({ datasources: { db: { url: database } } });
   const billingSecret = randomBytes(32).toString('hex');
   const server = spawn(process.execPath, ['dist/main.js'], {
-    env: { ...process.env, SMTP_URL: process.env.PEOPLEOS_TEST_MAIL === '1' ? 'smtp://127.0.0.1:11025' : '', NODE_ENV: 'test', MFA_KEY: randomBytes(32).toString('hex'), PORT: String(port), DATABASE_URL: database,
+    env: { ...process.env, RECORD_KEYS:randomBytes(32).toString("hex"), SMTP_URL: process.env.PEOPLEOS_TEST_MAIL === '1' ? 'smtp://127.0.0.1:11025' : '', NODE_ENV: 'test', MFA_KEY: randomBytes(32).toString('hex'), PORT: String(port), DATABASE_URL: database,
       JWT_SECRET: randomBytes(32).toString('hex'), FRONTEND_ORIGINS: origin,
       BILLING_SANDBOX_ENABLED: 'true', BILLING_SANDBOX_SECRET: billingSecret },
     stdio: ['ignore', 'ignore', 'inherit'],
@@ -146,6 +146,15 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     const uploaded = await fetch(base + records, { method: 'POST', headers: { Authorization: 'Bearer ' + extra.token }, body: upload });
     assert.equal(uploaded.status, 201);
     const documentId = (await get(records)).find(entry => entry.kind === 'Document').id;
+    await db.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT set_config('peopleos.tenant_id', ${extra.tenant}, true)`;
+      const stored=await tx.employeeRecord.findFirstOrThrow({where:{id:documentId}});
+      assert.ok(stored.keyId);
+      assert.notEqual(stored.notes,'Restricted');
+      assert.notEqual(Buffer.from(stored.file).subarray(0,5).toString(),'%PDF-');
+    });
+    assert.equal((await get(records)).find(entry=>entry.id===documentId).notes,'Restricted');
+    await post(records+'/'+documentId+'/redact',{},409);
     const documentFile = await fetch(base + records + '/' + documentId + '/file', { headers: uploadOptions.headers });
     assert.equal(documentFile.status, 200);
     assert.match(documentFile.headers.get('content-disposition'), /attachment/);
