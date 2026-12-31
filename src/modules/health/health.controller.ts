@@ -16,7 +16,9 @@ export class HealthController {
 
   @Get('database')
   async checkDatabase() {
-    await this.prisma.$queryRaw`SELECT 1`;
+    await this.prisma.$queryRaw`SELECT 1 FROM "Tenant" t, "EmployeeRecord" e, "TimePlan" p,
+      "PayrollAdjustment" a, "Subscription" s, "User" u
+      WHERE u."resetHash" IS NULL AND s."providerCustomer" IS NULL LIMIT 0`;
 
     return {
       status: 'connected',

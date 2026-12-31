@@ -2,9 +2,10 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const { randomUUID, randomBytes } = require('node:crypto');
-const { chromium } = require('playwright');
+const engine = process.env.PEOPLEOS_BROWSER_ENGINE || 'chromium';
+const browserType = require('playwright')[engine];
 
-test('Chromium: session, employee core and HR assistant regression', { timeout: 120000 }, async () => {
+test(engine + ' session, employee core and HR assistant regression', { timeout: 120000 }, async () => {
   const database = process.env.PEOPLEOS_TEST_DATABASE_URL;
   assert.ok(database, 'Use a separate migrated local test database');
   const url = new URL(database);
@@ -40,8 +41,9 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
     });
     assert.equal(created.status, 201);
     const { tenant } = await created.json();
-    browser = await chromium.launch({ headless: true, channel: process.env.PEOPLEOS_BROWSER_CHANNEL });
+    browser = await browserType.launch({ headless: true, channel: process.env.PEOPLEOS_BROWSER_CHANNEL || undefined });
     const context = await browser.newContext();
+    context.setDefaultTimeout(10000);
     const page = await context.newPage();
     const login = (tab) => tab.getByRole('button', { name: 'Sign in to PeopleOS' });
     const welcome = (tab) => tab.getByRole('heading', { name: 'Welcome, Browser Test Owner' });
@@ -56,6 +58,12 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
       await tab.locator('nav a[href="#' + route + '"]').click();
       await tab.waitForLoadState('networkidle');
     }
+    await page.getByRole('button', { name: 'Dark mode' }).click();
+    await page.getByRole('button', { name: 'Search workspace' }).click();
+    await page.getByLabel('Search pages and people').fill('attendance');
+    await page.getByRole('dialog').getByRole('link', {name:'Time & attendance'}).click();
+    await page.getByText('Monthly attendance',{exact:true}).waitFor();
+    await page.getByRole('button', { name: 'Dark mode' }).click();
     await visit(page, 'people');
     // Exercise the actual employee and department UI against the isolated API.
     await page.getByRole('button', { name: 'Add department' }).click();

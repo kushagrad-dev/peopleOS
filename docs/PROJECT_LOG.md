@@ -615,3 +615,7 @@ Added invitation delivery, email preferences, leave decision messages, sign-in r
 ## Phase 13 gated Stripe test billing and dependency updates — 31 December 2026
 
 Added optional hosted test checkout, customer portal, trial duration and verified subscription event handling. Server configuration selects price IDs, verifies customers and reloads provider state. No provider keys were configured. Live billing, final pricing, refunds, provider acceptance and a platform-wide admin UI remain open. Updated the package locks and Prisma configuration dependencies. Both npm audits reported zero findings. Both builds, frontend lint, 62 tests and the real API suite passed.
+
+## Phase 14 encrypted backups, restore drills and release checks — 31 December 2026
+
+Local Docker now runs a daily encrypted backup job, captures a pre-upgrade snapshot, rotates logs and checks backup age and schema readiness. Verified a restore of the 13-migration release to a disposable, network-isolated PostgreSQL instance. Added operator status output and cross-engine CI checks. Public hosting, managed databases, external alert delivery and hosted deployment credentials remain unconfigured.

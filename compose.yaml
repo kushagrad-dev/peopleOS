@@ -1,5 +1,11 @@
+x-logging: &logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "5"
 services:
   db:
+    logging: *logging
     image: postgres:16
     environment:
       POSTGRES_USER: peopleos_admin
@@ -23,6 +29,7 @@ services:
       db:
         condition: service_healthy
   api:
+    logging: *logging
     build:
       context: .
       target: runtime
@@ -55,7 +62,13 @@ services:
       timeout: 3s
       retries: 12
   web:
+    logging: *logging
     build: ./frontend
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || wget --no-check-certificate -q -O /dev/null https://127.0.0.1/"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
     ports:
       - "127.0.0.1:${PEOPLEOS_WEB_PORT:-8080}:80"
     depends_on:

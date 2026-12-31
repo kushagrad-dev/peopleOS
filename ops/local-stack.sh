@@ -26,7 +26,16 @@ unset STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET STRIPE_RETURN_ORIGIN STRIPE_GROWTH
 stack() {
   docker compose --env-file "$dir/config" -p peopleos-release -f compose.yaml -f ops/compose.local.yaml "$@"
 }
+mkdir -p "$dir/snapshots"
+if [ ! -s "$dir/backup-key" ]; then
+  if [ -n "$(ls -A "$dir/snapshots")" ]; then
+    echo 'Restore the missing backup key first.' >&2
+    exit 1
+  fi
+  openssl rand -hex 32 > "$dir/backup-key"
+fi
 case "${1:-up}" in
+  backup) stack run --rm --no-deps -T backup save; exit ;;
   down|ps|stop|start) stack "$1"; exit ;;
   up) ;;
   *) echo 'Expected up, down, ps, stop or start' >&2; exit 2 ;;
@@ -49,6 +58,9 @@ fi
 sed 's/listen 80;/listen 443 ssl; ssl_certificate \/etc\/nginx\/local.crt; ssl_certificate_key \/etc\/nginx\/local.key;/' frontend/nginx.conf > "$dir/nginx.conf"
 stack up -d --wait db
 stack --profile ops build migrate api web
+if stack exec -T db psql -U peopleos_admin -d peopleos -Atc "SELECT to_regclass('public._prisma_migrations') IS NOT NULL" | grep -qx t; then
+  stack run --rm --no-deps -T backup save
+fi
 stack --profile ops run --rm migrate
 runtime=$(sed -n 's|^PEOPLEOS_RUNTIME_DATABASE_URL=postgresql://peopleos_runtime:\([0-9a-f]*\)@db:5432/peopleos$|\1|p' "$dir/config")
 [ "${#runtime}" = 64 ] || exit 1
@@ -61,6 +73,7 @@ runtime=$(sed -n 's|^PEOPLEOS_RUNTIME_DATABASE_URL=postgresql://peopleos_runtime
   grep -v '^CREATE ROLE' ops/create-runtime-role.sql
   printf "\nALTER ROLE peopleos_runtime PASSWORD '%s';\nCOMMIT;\n" "$runtime"
 } | stack exec -T db psql -X -v ON_ERROR_STOP=1 -U peopleos_admin -d peopleos
-stack up -d --wait api web
+stack up -d --wait api web backup
+stack exec -T backup bash /snapshot.sh save
 curl --silent --show-error --fail --retry 8 --retry-connrefused --cacert "$dir/local.crt" https://localhost:8443/api/health/database
 printf '\nPeopleOS is running at https://localhost:8443\n'

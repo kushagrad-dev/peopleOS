@@ -42,11 +42,14 @@ jobs:
       - run: npm test -- --runInBand
       - run: npm run build
       - run: npm run test:integration
-      - run: npm ci && npm run build
+      - run: npm ci && npm run lint && npm run build
         working-directory: frontend
       - run: npm install --no-save --package-lock=false playwright@1.56.1
-      - run: npx playwright install --with-deps chromium
-      - run: node --test test/phase1.browser.cjs
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: |
+          for engine in chromium firefox webkit; do
+            PEOPLEOS_BROWSER_ENGINE="$engine" node --test test/phase1.browser.cjs
+          done
   docker-smoke:
     runs-on: ubuntu-24.04
     env:
