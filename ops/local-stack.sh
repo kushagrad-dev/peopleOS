@@ -79,5 +79,11 @@ runtime=$(sed -n 's|^PEOPLEOS_RUNTIME_DATABASE_URL=postgresql://peopleos_runtime
 } | stack exec -T db psql -X -v ON_ERROR_STOP=1 -U peopleos_admin -d peopleos
 stack up -d --wait --wait-timeout 240 api web backup scanner
 stack exec -T backup bash /snapshot.sh save
+if [ ! -e "$dir/audit.json" ] && [ ! -e "$dir/audit-initialized" ]; then
+  node ops/audit-check.cjs --initialize
+  touch "$dir/audit-initialized"
+else
+  node ops/audit-check.cjs
+fi
 curl --silent --show-error --fail --retry 8 --retry-connrefused --cacert "$dir/local.crt" https://localhost:8443/api/health/database
 printf '\nPeopleOS is running at https://localhost:8443\n'

@@ -6,6 +6,7 @@ const field =
 const button =
   "rounded-lg bg-indigo-600 px-4 py-2 text-white disabled:opacity-50";
 type Security = {
+  overview?: {administrators:number;enrolled:number;activeSessions:number;alerts:number;legacy:number;scannerConfigured:boolean};
   owner?:boolean; privilegedMfa?:boolean;
   emailNotices?:boolean;
   otherSessions: number;
@@ -69,6 +70,19 @@ export default function AccountSecurity() {
   return (
     <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 text-sm">
       <h2 className="text-lg font-semibold">Account security</h2>
+      {status?.overview && <section aria-label="Workspace security" className="space-y-3 border-b pb-4">
+        <h3 className="font-semibold text-lg">Workspace security</h3>
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            ["Admins with MFA",status.overview.enrolled+" / "+status.overview.administrators],
+            ["Active sessions",status.overview.activeSessions],
+            ["Sign-in alerts · 24h",status.overview.alerts],
+            ["Legacy records",status.overview.legacy],
+          ].map(([label,value])=><div key={label} className="rounded-lg bg-slate-50 p-3"><dt>{label}</dt><dd className="text-xl font-semibold">{value}</dd></div>)}
+        </dl>
+        <p>Attachment scanner {status.overview.scannerConfigured?"configured. Each file requires a successful scan.":"unconfigured. Enable scanning before using employee documents."}</p>
+        {status.overview.legacy>0 && <p>Rotate legacy records into encrypted storage.</p>}
+      </section>}
       {status?.enabled ? (
         <p>
           Two-step sign-in is on. You have {status.recoveryCodes} recovery codes

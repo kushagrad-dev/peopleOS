@@ -655,3 +655,7 @@ New passwords require 12 characters and pass common-pattern checks with optional
 ## Phase 17 protect records and scan attachments — 1 January 2027
 
 Notes and attachments now use authenticated encryption with workspace, employee, record and field binding. Added scoped key rotation and owner-only redaction of expired contents, disabled by default. Uploads stay in memory pending ClamAV and PDF checks, with failures blocking storage or download. Verified the isolated API with a local scanner, record confidentiality, 65 unit tests and the signed local audit checkpoint. The initial release contains zero audit rows. The checkpoint needs separate protection against loss of the host.
+
+## Phase 18 automate dependency checks and add the security dashboard — 1 January 2027
+
+Added owner and administrator metrics, tenant access tests, source and secret pattern checks, weekly dependency proposals and CI package reports for API and web images. Local source checks, both npm audits, builds, lint, unit tests and integration passed. Scans found fixable high or critical package findings in older images. Updated and pinned bases, patched Alpine packages and removed the runtime npm installation. Web rescan passed. Final image verification follows deployment.

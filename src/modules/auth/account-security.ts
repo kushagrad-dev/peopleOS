@@ -168,7 +168,18 @@ export class AccountSecurityController {
   @Get("security")
   async status(@CurrentUser() actor: AuthenticatedUser) {
     const account = await this.account(actor);
+    const tenantId=actor.tenantId;
+    const privileged={tenantId,status:"ACTIVE" as const,role:{in:[Role.OWNER,Role.ADMIN,Role.HR_MANAGER]}};
+    const overview = actor.role===Role.OWNER || actor.role===Role.ADMIN ? {
+      administrators:await this.tx.user.count({where:privileged}),
+      enrolled:await this.tx.user.count({where:{...privileged,otpEnabled:true}}),
+      activeSessions:await this.tx.authSession.count({where:{tenantId,revokedAt:null,expiresAt:{gt:new Date()},lastSeen:{gt:new Date(Date.now()-1800000)}}}),
+      alerts:await this.tx.auditEvent.count({where:{tenantId,action:"LOGIN_THROTTLED",createdAt:{gte:new Date(Date.now()-86400000)}}}),
+      legacy:await this.tx.employeeRecord.count({where:{tenantId,redactedAt:null,keyId:null}}),
+      scannerConfigured:!!process.env.CLAMD_HOST,
+    }:undefined;
     return {
+      overview,
       owner: actor.role === Role.OWNER,
       privilegedMfa: (await this.tx.tenant.findUniqueOrThrow({where:{id:actor.tenantId}})).privilegedMfa,
       enabled: account.otpEnabled, emailNotices:account.emailNotices,

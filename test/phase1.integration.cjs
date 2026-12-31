@@ -308,6 +308,8 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
 
     // Phase 4: policy evidence, role checks, tenant isolation and explicit confirmation.
     const employeeToken = employee.data.accessToken;
+    assert.equal((await request('/auth/security',{token:employeeToken})).data.overview,undefined);
+    assert.ok((await request('/auth/security',{token:a.token})).data.overview.administrators>=1);
     await request(records, { token: employeeToken, expected: 403 });
     assert.deepEqual((await request(records, { token: b.token })).data, []);
     const policy = (await request('/assistant/policies', { method: 'POST', expected: 201, token: a.token,

@@ -7,6 +7,7 @@ const check = (condition, label) => {
   assert.ok(condition, 'Failed check: ' + label);
   console.log('PASS', label);
 };
+console.log(run('node','ops/source-check.cjs'));
 const gitFiles = run('git', 'ls-files', '-z').split('\0');
 check(!gitFiles.some(file => /(^|\/)\.env($|\.(?!example$))|\.(key|pem|dump|gpg|p12)$/i.test(file)), 'No tracked environment secrets, keys or dumps');
 const compose = readFileSync('compose.yaml', 'utf8');
@@ -21,7 +22,9 @@ if (process.argv.includes('--local')) {
   for (const file of ['config','backup-key','local.key']) {
     check(!(statSync('.env.local-stack/' + file).mode & 0o077), 'Local access permissions on ' + file);
   }
-  const names = ['api','web','db','mail','backup'].map(service => 'peopleos-release-' + service + '-1');
+  console.log(run('node','ops/audit-check.cjs'));
+  check(run('docker','inspect','--format','{{.State.Health.Status}}','peopleos-release-scanner-1').trim()==='healthy','Scanner health');
+  const names = ['api','web','db','mail','backup','scanner'].map(service => 'peopleos-release-' + service + '-1');
   const ports = JSON.parse('[' + run('docker','inspect','--format','{{json .NetworkSettings.Ports}}',...names).trim().split('\n').join(',') + ']');
   check(ports.every((map, i) => Object.values(map).flat().filter(Boolean).every(binding =>
     [1,3].includes(i) && binding.HostIp === '127.0.0.1')), 'Only web and test inbox published on loopback');
