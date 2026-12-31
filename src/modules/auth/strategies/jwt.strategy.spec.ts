@@ -24,9 +24,9 @@ describe('JwtStrategy tenant and session checks', () => {
     const user = await strategy.validate(payload);
     expect(user.role).toBe(Role.EMPLOYEE);
     expect(findFirst).toHaveBeenCalledWith({
-      where: { id: payload.sid, userId: payload.sub, tenantId: payload.tenantId, revokedAt: null,
+      where: { id: payload.sid, userId: payload.sub, tenantId: payload.tenantId, revokedAt: null, lastSeen:{gt:expect.any(Date)},
         expiresAt: { gt: expect.any(Date) } },
-      include: { user: true },
+      include: { user: {include:{tenant:{select:{privilegedMfa:true}}}} },
     });
   });
 

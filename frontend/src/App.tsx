@@ -1,6 +1,7 @@
 import { LazyMotion, MotionConfig, domAnimation } from "framer-motion";
 import * as motion from "framer-motion/m";
 import { useMotionEffects, useMotionReduced } from "./lib/motion";
+import AccountSecurity from "./AccountSecurity";
 import CreateWorkspace from "./CreateWorkspace";
 import AcceptInvitation from "./AcceptInvitation";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -14,19 +15,10 @@ import {
   Users,
   ShieldCheck,
 } from "lucide-react";
-import api, { signIn, signOut, refreshSession, subscribeSession } from "./lib/api";
+import api, { type User, signIn, signOut, refreshSession, subscribeSession } from "./lib/api";
 
 // Load shared layout animations with the signed-in workspace.
 const Workspace = lazy(() => import("./Workspace"));
-
-type User = {
-  id: string;
-  tenantId: string;
-  fullName: string;
-  email: string;
-  role: string;
-  status: string;
-};
 
 export default function App() {
   const reduced = useMotionReduced();
@@ -149,6 +141,13 @@ function Session() {
       </main>
     );
 
+  if (user?.enrollMfa) return <main className="mx-auto max-w-xl space-y-4 p-6">
+    <h1 className="text-xl font-bold">Set up two-step sign-in</h1>
+    <p>Save your recovery codes before continuing.</p>
+    <AccountSecurity />
+    <button className="underline" onClick={()=>void refreshSession().catch(()=>setUser(null))}>Continue to workspace</button>
+    <button className="ml-4 underline" onClick={handleLogout}>Sign out</button>
+  </main>;
   if (user)
     return (
       <Suspense
@@ -330,7 +329,7 @@ function Session() {
                   autoComplete={
                     recovering ? "new-password" : "current-password"
                   }
-                  minLength={8}
+                  minLength={recovering ? 12 : 8}
                   maxLength={72}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}

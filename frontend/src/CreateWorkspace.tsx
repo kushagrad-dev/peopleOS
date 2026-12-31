@@ -167,7 +167,7 @@ export default function CreateWorkspace({ onBack, onCreated }: Props) {
               className={inputClass}
               type="password"
               required
-              minLength={8}
+              minLength={12}
               maxLength={72}
               autoComplete="new-password"
               value={form.password}
@@ -180,7 +180,7 @@ export default function CreateWorkspace({ onBack, onCreated }: Props) {
               className={inputClass}
               type="password"
               required
-              minLength={8}
+              minLength={12}
               maxLength={72}
               autoComplete="new-password"
               value={form.confirm}

@@ -647,3 +647,7 @@ Bundled the English model and worker locally. WebAssembly execution is scoped to
 ## Record release checks and add scheduled CI and launch checklist — 1 January 2027
 
 Deployed 21 migrations and verified five healthy services, job index freshness, encrypted recovery in a disposable database and the original workspace after test cleanup. Chrome, WebKit and Linux Firefox passed the shift workflow and payslip regressions. Checked nine owner pages at phone and desktop widths and automated desktop accessibility rules. The API suite passed with and without Mailpit. CI is configured for captured mail and a weekly extended run. Added the owner decision checklist in docs/LAUNCH.md. No remote push, external provider activation or public deployment was performed.
+
+## Phase 16 account protections and private error handling — 1 January 2027
+
+New passwords require 12 characters and pass common-pattern checks with optional local SHA-256 denylist support. Owners enrolled in MFA can require enrollment for administrators and HR. Added graduated delays, sign-in alerts at five failed passwords, 30-minute server inactivity limits, origin checks on production login and redacted internal errors. Builds, lint, 64 unit tests and isolated integration passed. The final error filter is included in the next full regression.

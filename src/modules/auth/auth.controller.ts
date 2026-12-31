@@ -44,7 +44,7 @@ export class AuthController {
   @UseGuards(AuthRateLimitGuard)
   @Post('login')
   async login(@Body() body: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    this.checkOrigin(req);
+    this.checkOrigin(req, process.env.NODE_ENV === 'production');
     return this.setSessionCookie(res, await this.authService.login(body));
   }
 

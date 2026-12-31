@@ -1,3 +1,4 @@
+import { checkPassword } from './password-policy';
 import { deliver } from './mail';
 import { IsBoolean } from 'class-validator';
 import { Role } from "@prisma/client";
@@ -46,6 +47,7 @@ import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 class Password {
   @IsString() @MinLength(8) @MaxLength(72) password!: string;
 }
+class MfaPolicy extends Password { @IsBoolean() required!:boolean }
 class Verify {
   @Matches(/^[0-9]{6}$/) code!: string;
 }
@@ -129,10 +131,11 @@ async function updatePassword(
 ) {
   if (Buffer.byteLength(value) > 72)
     throw new BadRequestException("Use at most 72 bytes for your password");
+  checkPassword(value);
   const { tenantId, id } = user;
   await tx.user.update({
     where: { id, tenantId },
-    data: { passwordHash: await bcrypt.hash(value, 12), resetHash:null, resetUntil:null },
+    data: { failedLogins:0, loginAfter:null, passwordHash: await bcrypt.hash(value, 12), resetHash:null, resetUntil:null },
   });
   await tx.authSession.deleteMany({ where: { tenantId, userId: id } });
   await tx.auditEvent.create({
@@ -166,6 +169,8 @@ export class AccountSecurityController {
   async status(@CurrentUser() actor: AuthenticatedUser) {
     const account = await this.account(actor);
     return {
+      owner: actor.role === Role.OWNER,
+      privilegedMfa: (await this.tx.tenant.findUniqueOrThrow({where:{id:actor.tenantId}})).privilegedMfa,
       enabled: account.otpEnabled, emailNotices:account.emailNotices,
       recoveryCodes: account.backupHashes.length,
       configured: /^[a-f0-9]{64}$/i.test(process.env.MFA_KEY ?? ""),
@@ -181,7 +186,7 @@ export class AccountSecurityController {
     };
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, AuthRateLimitGuard)
   @Post("security/setup")
   async setup(@CurrentUser() actor: AuthenticatedUser, @Body() body: Password) {
     const user = await this.account(actor, body.password);
@@ -198,7 +203,7 @@ export class AccountSecurityController {
     return { secret };
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, AuthRateLimitGuard)
   @Post("security/confirm")
   async confirm(@CurrentUser() actor: AuthenticatedUser, @Body() body: Verify) {
     const user = await this.account(actor);
@@ -236,6 +241,17 @@ export class AccountSecurityController {
     return { codes };
   }
 
+  @UseGuards(JwtAuthGuard,RolesGuard,AuthRateLimitGuard)
+  @Roles(Role.OWNER)
+  @Post("security/require-mfa")
+  async requireMfa(@CurrentUser() actor:AuthenticatedUser,@Body() body: MfaPolicy) {
+    const account = await this.account(actor,body.password);
+    if(!account.otpEnabled) throw new ConflictException("Enable your own authenticator first");
+    await this.tx.tenant.update({where:{id:actor.tenantId},data:{privilegedMfa:body.required}});
+    await this.tx.auditEvent.create({data:{tenantId:actor.tenantId,actorId:actor.userId,entityId:actor.tenantId,entityType:"Tenant",action:"MFA_POLICY",changes:{required:body.required}}});
+    return {privilegedMfa:body.required};
+  }
+
   @UseGuards(JwtAuthGuard)
   @Post("security/sign-out-others")
   async revokeOthers(@CurrentUser() actor: AuthenticatedUser) {
@@ -255,7 +271,7 @@ export class AccountSecurityController {
     });
     return result;
   }
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, AuthRateLimitGuard)
   @Post("security/codes")
   async replaceCodes(
     @CurrentUser() actor: AuthenticatedUser,
@@ -284,7 +300,7 @@ export class AccountSecurityController {
     return { codes };
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, AuthRateLimitGuard)
   @Post("security/password")
   async change(
     @CurrentUser() actor: AuthenticatedUser,

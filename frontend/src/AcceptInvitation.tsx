@@ -102,7 +102,7 @@ export default function AcceptInvitation({ onBack, onRegistered }: Props) {
                 <input
                   type="password"
                   required
-                  minLength={8}
+                  minLength={12}
                   maxLength={72}
                   autoComplete="new-password"
                   value={password}
@@ -110,13 +110,13 @@ export default function AcceptInvitation({ onBack, onRegistered }: Props) {
                   className="mt-2 block w-full rounded-xl border border-slate-300 px-4 py-3 font-normal"
                 />
               </label>
-              <p className="text-sm text-slate-500">Use 8 to 72 characters.</p>
+              <p className="text-sm text-slate-500">Use 12 or more characters, up to 72 UTF-8 bytes.</p>
               <label className="block text-sm font-semibold text-slate-700">
                 Confirm password
                 <input
                   type="password"
                   required
-                  minLength={8}
+                  minLength={12}
                   maxLength={72}
                   autoComplete="new-password"
                   value={confirmPassword}

@@ -160,7 +160,10 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     await post(allocationPath, { ...allocation, allowanceDays: 2 }, 409);
     const { secret } = await post('/auth/security/setup', { password });
     const { TOTP } = require('otpauth');
+    await post('/auth/security/require-mfa',{password,required:true},409);
     const { codes } = await post('/auth/security/confirm', { code: new TOTP({ secret }).generate() });
+    assert.equal((await post('/auth/security/require-mfa',{password,required:true})).privilegedMfa,true);
+    assert.equal((await get('/auth/security')).privilegedMfa,true);
     const credentials = { tenantId: extra.tenant, email: extra.email, password };
     await post('/auth/login', credentials, 403);
     await post('/auth/login', { ...credentials, code: codes[0] });

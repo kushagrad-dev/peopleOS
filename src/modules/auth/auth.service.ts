@@ -1,3 +1,4 @@
+import { checkPassword, idleCutoff, needsEnrollment } from './password-policy';
 import { deliver, remind } from './mail';
 import { verifyCode } from './account-security';
 import { lockWorkspace } from '../../prisma/workspace';
@@ -188,6 +189,7 @@ export class AuthService {
       throw new BadRequestException('This invitation has expired');
     }
 
+    checkPassword(password);
     const passwordHash = await bcrypt.hash(password, 12);
 
     try {
@@ -341,7 +343,7 @@ export class AuthService {
       },
     }));
 
-    if (!user) {
+    if (!user || (user.loginAfter && user.loginAfter > new Date())) {
       throw new UnauthorizedException('Invalid email or password');
     }
 
@@ -354,6 +356,19 @@ export class AuthService {
       user.passwordHash,
     );
 
+    if (!passwordMatches && user.status === UserStatus.ACTIVE) {
+      const failures = await this.prisma.inTenant(tenantId, async tx => {
+        const where = {id:user.id,tenantId};
+        const row = await tx.user.update({where,data:{failedLogins:{increment:1}},select:{failedLogins:true}});
+        if(row.failedLogins >= 5) {
+          const delay = Math.min(900, 15 * 2 ** Math.min(row.failedLogins-5,6));
+          await tx.user.update({where,data:{loginAfter:new Date(Date.now()+1000*delay)}});
+          if(row.failedLogins===5) await tx.auditEvent.create({data:{tenantId,actorId:user.id,entityId:user.id,entityType:'User',action:'LOGIN_THROTTLED'}});
+        }
+        return row.failedLogins;
+      });
+      if(failures===5) void deliver(user.email,'PeopleOS sign-in alert','Several unsuccessful sign-ins temporarily delayed access. If this was unexpected, contact your workspace owner.');
+    }
     if (!passwordMatches || user.status !== UserStatus.ACTIVE) {
       throw new UnauthorizedException('Invalid email or password');
     }
@@ -364,10 +379,13 @@ export class AuthService {
     const response = await this.sessionResponse(user, id, 'Login successful');
     await this.prisma.inTenant(user.tenantId, async tx => {
       await lockWorkspace(tx, user.tenantId);
-      const current = await tx.user.findUnique({ where: { id: user.id } });
+      const current = await tx.user.findUnique({ where: { id: user.id },include:{tenant:{select:{privilegedMfa:true}}} });
       if (!current || current.passwordHash !== user.passwordHash || current.status !== 'ACTIVE')
         throw new UnauthorizedException('Sign in again');
+      if (current.loginAfter && current.loginAfter > new Date()) throw new UnauthorizedException('Invalid email or password');
       if (current.otpEnabled) await verifyCode(tx, current, body.code);
+      if (current.failedLogins) await tx.user.update({where:{id:user.id},data:{failedLogins:0,loginAfter:null}});
+      response.user.enrollMfa = needsEnrollment(current);
       return tx.authSession.create({
       data: {
         id, tenantId: user.tenantId, userId: user.id,
@@ -389,9 +407,9 @@ export class AuthService {
     }));
     if (!match) throw new UnauthorizedException('Session expired');
     const session = await this.prisma.inTenant(match.tenantId, (tx) => tx.authSession.findUnique({
-      where: { tokenHash }, include: { user: true },
+      where: { tokenHash }, include: { user: {include:{tenant:{select:{privilegedMfa:true}}}} },
     }));
-    if (!session || session.revokedAt || session.expiresAt <= new Date()
+    if (!session || session.lastSeen < idleCutoff() || session.revokedAt || session.expiresAt <= new Date()
         || session.user.status !== UserStatus.ACTIVE) {
       throw new UnauthorizedException('Session expired');
     }
@@ -401,10 +419,10 @@ export class AuthService {
     const result = await this.prisma.inTenant(session.tenantId, (tx) => tx.authSession.updateMany({
       where: {
         id: session.id, tenantId: session.tenantId, userId: session.userId,
-        tokenHash, revokedAt: null, expiresAt: { gt: new Date() },
+        tokenHash, lastSeen:{gt:idleCutoff()}, revokedAt: null, expiresAt: { gt: new Date() },
         user: { status: UserStatus.ACTIVE },
       },
-      data: { tokenHash: this.hashToken(refreshToken) },
+      data: { lastSeen:new Date(), tokenHash: this.hashToken(refreshToken) },
     }));
     if (result.count !== 1) throw new UnauthorizedException('Session expired');
     return { response, refreshToken, expiresAt: session.expiresAt };
@@ -439,7 +457,7 @@ export class AuthService {
       message, accessToken,
       user: {
         id: user.id, tenantId: user.tenantId, fullName: user.fullName,
-        email: user.email, role: user.role, status: user.status,
+        email: user.email, role: user.role, status: user.status, enrollMfa:needsEnrollment(user),
       },
     };
   }

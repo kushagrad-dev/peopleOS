@@ -1,6 +1,7 @@
 import axios from 'axios';
 
 export type User = {
+  enrollMfa?: boolean;
   id: string;
   tenantId: string;
   fullName: string;

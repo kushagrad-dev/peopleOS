@@ -6,6 +6,7 @@ const field =
 const button =
   "rounded-lg bg-indigo-600 px-4 py-2 text-white disabled:opacity-50";
 type Security = {
+  owner?:boolean; privilegedMfa?:boolean;
   emailNotices?:boolean;
   otherSessions: number;
   enabled: boolean;
@@ -33,12 +34,13 @@ export default function AccountSecurity() {
     e.preventDefault();
     const form = e.currentTarget;
     const action = form.name;
-    const values = Object.fromEntries(new FormData(form));
+    const values = action==="require-mfa" ? {password:new FormData(form).get("password"),required:!status?.privilegedMfa} : Object.fromEntries(new FormData(form));
     setError("");
     setBusy(true);
     try {
       const { data } = await api.post("/auth/security/" + action, values);
       form.reset();
+      if(action==="require-mfa" && status) setStatus({...status,...data});
       if (action === "setup") setSecret(data.secret);
       if (action === "sign-out-others" && status)
         setStatus({ ...status, otherSessions: 0 });
@@ -46,6 +48,7 @@ export default function AccountSecurity() {
         setCodes(data.codes);
         setSecret("");
         setStatus({
+          ...status,
           emailNotices:status?.emailNotices,
           otherSessions: action === "codes" ? (status?.otherSessions ?? 0) : 0,
           enabled: true,
@@ -129,6 +132,14 @@ export default function AccountSecurity() {
           </details>
         ))
       )}
+      {status?.owner && status.enabled && (
+        <form name="require-mfa" onSubmit={submit} className="space-y-2 border-t pt-4">
+          <h3 className="font-semibold">Workspace two-step sign-in</h3>
+          <p>Owners, administrators and HR managers {status.privilegedMfa ? "must enroll before accessing workspace data." : "can currently choose whether to enroll."}</p>
+          <label>Confirm your password<input className={field} name="password" type="password" autoComplete="current-password" required /></label>
+          <button className={button} disabled={busy}>{status.privilegedMfa ? "Make enrollment optional" : "Require enrollment"}</button>
+        </form>
+      )}
       {!!status?.otherSessions && (
         <form name="sign-out-others" onSubmit={submit} className="space-y-2">
           <p>Other active sessions · {status.otherSessions}</p>
@@ -201,7 +212,7 @@ export default function AccountSecurity() {
             <input
               name="newPassword"
               required
-              minLength={8}
+              minLength={12}
               maxLength={72}
               type="password"
               autoComplete="new-password"

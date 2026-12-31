@@ -307,7 +307,7 @@ describe('AuthService', () => {
           id: session.id, tenantId: user.tenantId, userId: user.id,
           tokenHash: createHash('sha256').update(token).digest('hex'), revokedAt: null,
         }),
-        data: { tokenHash: createHash('sha256').update(result.refreshToken).digest('hex') },
+        data: { lastSeen:expect.any(Date), tokenHash: createHash('sha256').update(result.refreshToken).digest('hex') },
       });
       expect(jwtMock.signAsync).toHaveBeenCalledWith(expect.objectContaining({ sid: session.id }));
     });

@@ -1,3 +1,4 @@
+import { checkPassword } from '../auth/password-policy';
 
 import {
   Controller,
@@ -24,6 +25,7 @@ export class TenantsController {
     if (Buffer.byteLength(body.password, 'utf8') > 72) {
       throw new BadRequestException('Password must be at most 72 UTF-8 bytes');
     }
+    checkPassword(body.password);
     const passwordHash = await bcrypt.hash(body.password, 12);
 
     try {
