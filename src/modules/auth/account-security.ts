@@ -1,3 +1,5 @@
+import { deliver } from './mail';
+import { IsBoolean } from 'class-validator';
 import { Role } from "@prisma/client";
 import { RolesGuard } from "./guards/roles.guard";
 import { Roles } from "./decorators/roles.decorator";
@@ -47,6 +49,11 @@ class Password {
 class Verify {
   @Matches(/^[0-9]{6}$/) code!: string;
 }
+class EmailRequest {
+  @IsUUID() tenantId!:string;
+  @IsEmail() @MaxLength(255) email!:string;
+}
+class Preferences { @IsBoolean() emailNotices!:boolean }
 class ResetPassword extends Password {
   @IsUUID() tenantId!: string;
   @IsEmail() @MaxLength(255) email!: string;
@@ -125,7 +132,7 @@ async function updatePassword(
   const { tenantId, id } = user;
   await tx.user.update({
     where: { id, tenantId },
-    data: { passwordHash: await bcrypt.hash(value, 12) },
+    data: { passwordHash: await bcrypt.hash(value, 12), resetHash:null, resetUntil:null },
   });
   await tx.authSession.deleteMany({ where: { tenantId, userId: id } });
   await tx.auditEvent.create({
@@ -159,7 +166,7 @@ export class AccountSecurityController {
   async status(@CurrentUser() actor: AuthenticatedUser) {
     const account = await this.account(actor);
     return {
-      enabled: account.otpEnabled,
+      enabled: account.otpEnabled, emailNotices:account.emailNotices,
       recoveryCodes: account.backupHashes.length,
       configured: /^[a-f0-9]{64}$/i.test(process.env.MFA_KEY ?? ""),
       otherSessions: await this.tx.authSession.count({
@@ -292,6 +299,29 @@ export class AccountSecurityController {
   }
 
   @UseGuards(AuthRateLimitGuard)
+  @Post("request-reset")
+  async requestReset(@Body() body:EmailRequest) {
+    const response={accepted:true};
+    if(!process.env.SMTP_URL)return response;
+    const code=randomBytes(12).toString("hex");
+    const target=await this.client.inTenant(body.tenantId,async tx=>{
+      await lockWorkspace(tx,body.tenantId);
+      const account=await tx.user.findFirst({where:{tenantId:body.tenantId,status:"ACTIVE",email:body.email.toLowerCase()},select:{id:true,email:true,resetUntil:true}});
+      if(!account || (account.resetUntil && +account.resetUntil>Date.now()+14*60000))return;
+      await tx.user.update({where:{id:account.id},data:{resetHash:digest(code),resetUntil:new Date(Date.now()+15*60000)}});
+      return account.email;
+    });
+    if(target)void deliver(target,"PeopleOS password reset","Use this code within 15 minutes.\n"+code+"\nIgnore this message if you did not request it.");
+    return response;
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post("security/notices")
+  preferences(@CurrentUser() actor:AuthenticatedUser,@Body() body:Preferences){
+    return this.tx.user.update({where:{id:actor.userId,tenantId:actor.tenantId},data:{emailNotices:body.emailNotices},select:{emailNotices:true}});
+  }
+
+  @UseGuards(AuthRateLimitGuard)
   @Post("recover")
   async recover(@Body() body: ResetPassword) {
     return this.client.inTenant(body.tenantId, async (tx) => {
@@ -301,7 +331,6 @@ export class AccountSecurityController {
           tenantId: body.tenantId,
           email: body.email.toLowerCase(),
           status: "ACTIVE",
-          otpEnabled: true,
           NOT: { employee: { is: { status: "EXITED" } } },
         },
       });
@@ -309,7 +338,10 @@ export class AccountSecurityController {
         throw new ForbiddenException(
           "Enter a valid authenticator or recovery code",
         );
-      await verifyCode(tx, user, body.code);
+      if (!(user.resetUntil && user.resetUntil > new Date() && user.resetHash === digest(body.code))) {
+        if(!user.otpEnabled)throw new ForbiddenException("Invalid or expired code");
+        await verifyCode(tx,user,body.code);
+      }
       return updatePassword(tx, user, body.password, "PASSWORD_RECOVERED");
     });
   }

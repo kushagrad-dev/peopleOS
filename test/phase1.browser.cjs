@@ -12,7 +12,7 @@ test('Chromium: session, employee core and HR assistant regression', { timeout: 
   const origin = 'http://localhost:5173';
   const api = 'http://localhost:3000/api';
   const backend = spawn(process.execPath, ['dist/main.js'], {
-    env: { ...process.env, NODE_ENV: 'test', PORT: '3000', DATABASE_URL: database,
+    env: { ...process.env, SMTP_URL: '', NODE_ENV: 'test', PORT: '3000', DATABASE_URL: database,
       JWT_SECRET: randomBytes(32).toString('hex'), FRONTEND_ORIGINS: origin,
       BILLING_SANDBOX_ENABLED: 'true', BILLING_SANDBOX_SECRET: randomBytes(32).toString('hex') },
     stdio: ['ignore', 'ignore', 'inherit'],

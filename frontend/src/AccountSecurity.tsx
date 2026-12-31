@@ -6,6 +6,7 @@ const field =
 const button =
   "rounded-lg bg-indigo-600 px-4 py-2 text-white disabled:opacity-50";
 type Security = {
+  emailNotices?:boolean;
   otherSessions: number;
   enabled: boolean;
   configured: boolean;
@@ -45,6 +46,7 @@ export default function AccountSecurity() {
         setCodes(data.codes);
         setSecret("");
         setStatus({
+          emailNotices:status?.emailNotices,
           otherSessions: action === "codes" ? (status?.otherSessions ?? 0) : 0,
           enabled: true,
           configured: true,
@@ -211,6 +213,13 @@ export default function AccountSecurity() {
           </button>
         </form>
       </details>
+      {status&&<label className="flex gap-2 items-center text-sm">
+        <input type="checkbox" checked={!!status.emailNotices} disabled={busy} onChange={async e=>{
+          setBusy(true);
+          try{const {data}=await api.post("/auth/security/notices",{emailNotices:e.target.checked});setStatus({...status,...data})}
+          catch{setError("Could not save notification preference.")}finally{setBusy(false)}
+        }}/>Email leave decisions and a daily reminder at sign-in for unread notices
+      </label>}
       {error && (
         <p role="alert" className="text-red-700">
           {error}

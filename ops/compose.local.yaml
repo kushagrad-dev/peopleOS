@@ -1,6 +1,16 @@
 services:
-  api:
+  mail:
+    image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    ports:
+      - "127.0.0.1:8025:8025"
     environment:
+      MP_MAX_MESSAGES: "100"
+  api:
+    depends_on:
+      mail:
+        condition: service_started
+    environment:
+      SMTP_URL: smtp://mail:1025
       MFA_KEY: ${MFA_KEY:?required}
   web:
     ports: !override

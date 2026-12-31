@@ -89,11 +89,11 @@ function Session() {
           code: code.trim(),
         });
         setRecovering(false);
-        setNeedsCode(true);
+        setNeedsCode(false);
         setPassword("");
         setCode("");
         setMessage(
-          "Password changed. Sign in with your new password and authenticator.",
+          "Password changed. Sign in again with your new password.",
         );
         return;
       }
@@ -257,7 +257,7 @@ function Session() {
             </h2>
             <p className="mt-3 text-slate-500">
               {recovering
-                ? "Use a saved recovery code from two-step setup. You will still need your authenticator or another code to sign in."
+                ? "Enter an emailed reset code or a saved recovery code. Two-step sign-in stays enabled if configured."
                 : "Enter your company and account details to continue."}
             </p>
           </div>
@@ -392,6 +392,11 @@ function Session() {
               )}
             </motion.button>
           </form>
+          {recovering&&<button className="mx-auto block py-3 text-indigo-700" type="button" disabled={!tenantId||!email||loading} onClick={async()=>{
+            setLoading(true);setError("");
+            try{await api.post("/auth/request-reset",{tenantId:tenantId.trim(),email:email.trim()});setMessage("If the account is eligible and email is configured, check your inbox for a 15-minute code.")}
+            catch{setError("Check the company ID and email, then retry later.")}finally{setLoading(false)}
+          }}>Email a reset code</button>}
           <button
             className="mx-auto mt-4 block text-sm font-medium text-indigo-700"
             type="button"

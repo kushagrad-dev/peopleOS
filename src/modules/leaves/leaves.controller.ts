@@ -1,3 +1,4 @@
+import { deliver } from '../auth/mail';
 
 import {
   BadRequestException,
@@ -284,7 +285,7 @@ export class LeavesController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() body: ReviewLeaveDto,
   ) {
-    return this.prisma.inTenant(user.tenantId, async (tx) => {
+    const result = await this.prisma.inTenant(user.tenantId, async (tx) => {
       await lockLeaves(tx, user.tenantId);
       const leave = await tx.leaveRequest.findFirst({
         where: {
@@ -355,8 +356,14 @@ export class LeavesController {
       return {
         message: `Leave request ${body.status.toLowerCase()} successfully`,
         leave: updatedLeave,
+        recipient: process.env.SMTP_URL && leave.employee.userId ? await tx.user.findFirst({
+          where:{tenantId:user.tenantId,id:leave.employee.userId,emailNotices:true,status:'ACTIVE'},select:{email:true},
+        }):null,
       };
     });
+    const {recipient,...response}=result;
+    if(recipient)void deliver(recipient.email,"Leave request update","Your leave request was "+body.status.toLowerCase()+". Sign in for details.");
+    return response;
   }
 
   // CANCEL OWN PENDING LEAVE REQUEST

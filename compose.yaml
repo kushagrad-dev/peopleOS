@@ -32,6 +32,8 @@ services:
       PEOPLEOS_AI_MONTHLY_LIMIT: ${PEOPLEOS_AI_MONTHLY_LIMIT:-100}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@peopleos.test}
       MFA_KEY: ${MFA_KEY:-}
       JWT_SECRET: ${JWT_SECRET:?required}
       FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:?required}

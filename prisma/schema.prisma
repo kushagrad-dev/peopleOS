@@ -69,6 +69,10 @@ model Tenant {
 }
 
 model User {
+  emailNotices Boolean @default(false)
+  lastDigest DateTime?
+  resetHash String?
+  resetUntil DateTime?
   otpSecret String?
   otpEnabled Boolean @default(false)
   otpStep Int?

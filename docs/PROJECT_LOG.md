@@ -607,3 +607,7 @@ PDF, Markdown and text drafts are extracted locally before HR review. Added page
 ## Phase 11 monthly payroll adjustments and review snapshots — 31 December 2026
 
 Added calendar-day base proration, one-time bonus, reimbursement, manual deductions and signed corrections with a required reason. Saving an adjustment rebuilds an open preview and increments its revision. Tests verify leap-year calculations, currency checks and approved-run rejection. Both builds, lint, 60 unit tests and the integration suite passed. Automatic statutory calculations, full and final settlement, compliance review and fund transfers remain outside the verified preview.
+
+## Phase 12 local email delivery and account recovery — 31 December 2026
+
+Added invitation delivery, email preferences, leave decision messages, sign-in reminders, expiring one-use password reset codes and session invalidation. Local SMTP captures synthetic mail in a loopback Mailpit inbox. Verified account reset, code replay rejection and old-session invalidation using a disposable mailbox and database. No external messages sent. External SMTP, delivery retries and scheduled reminders remain open.

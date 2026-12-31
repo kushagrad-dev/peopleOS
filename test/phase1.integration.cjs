@@ -21,7 +21,7 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
   const db = new PrismaClient({ datasources: { db: { url: database } } });
   const billingSecret = randomBytes(32).toString('hex');
   const server = spawn(process.execPath, ['dist/main.js'], {
-    env: { ...process.env, NODE_ENV: 'test', MFA_KEY: randomBytes(32).toString('hex'), PORT: String(port), DATABASE_URL: database,
+    env: { ...process.env, SMTP_URL: process.env.PEOPLEOS_TEST_MAIL === '1' ? 'smtp://127.0.0.1:11025' : '', NODE_ENV: 'test', MFA_KEY: randomBytes(32).toString('hex'), PORT: String(port), DATABASE_URL: database,
       JWT_SECRET: randomBytes(32).toString('hex'), FRONTEND_ORIGINS: origin,
       BILLING_SANDBOX_ENABLED: 'true', BILLING_SANDBOX_SECRET: billingSecret },
     stdio: ['ignore', 'ignore', 'inherit'],
@@ -126,6 +126,26 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     assert.equal(await db.workCalendar.count(), 0);
     assert.equal(await db.attendance.count(), 0);
 
+    if (process.env.PEOPLEOS_TEST_MAIL === '1') {
+      const temp = await workspace();
+      const identity = {tenantId:temp.tenant,email:temp.email};
+      await post('/auth/request-reset',identity);
+      const inbox='http://127.0.0.1:18025/api/v1/';
+      let message;
+      for(let i=0;i<30&&!message;i++){
+        await new Promise(r=>setTimeout(r,100));
+        const list=await (await fetch(inbox+'messages')).json();
+        message=list.messages.find(m=>m.To.some(to=>to.Address===temp.email));
+      }
+      assert.ok(message);
+      const mail=await (await fetch(inbox+'message/'+message.ID)).json();
+      const code=mail.Text.match(/[a-f0-9]{24}/)[0];
+      const reset={...identity,password:randomBytes(18).toString('hex'),code};
+      await post('/auth/recover',reset);
+      await post('/auth/recover',reset,403);
+      await request('/auth/profile',{token:temp.token,expected:401});
+      await post('/auth/login',{...identity,password:reset.password});
+    }
     const a = await workspace();
     const b = await workspace();
     assert.ok(a.cookie && b.cookie);

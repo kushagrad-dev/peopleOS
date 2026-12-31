@@ -1,3 +1,4 @@
+import { deliver, remind } from './mail';
 import { verifyCode } from './account-security';
 import { lockWorkspace } from '../../prisma/workspace';
 
@@ -135,11 +136,12 @@ export class AuthService {
     });
 
     // Return the raw token only once.
-    // In production, this should be sent through email.
+    const delivered = await deliver(normalizedEmail,'Your PeopleOS invitation',
+      ['Accept your invitation in PeopleOS using this token.',invitationToken,'Company ID',inviter.tenantId,'Expires '+expiresAt.toISOString()].join('\n'));
     return {
       message: 'Invitation created successfully',
       invitation,
-      invitationToken,
+      invitationToken, delivered,
     };
   }
 
@@ -373,6 +375,7 @@ export class AuthService {
       },
     });
     });
+    void remind(this.prisma,user.tenantId,user.id).catch(()=>console.warn("Reminder unavailable"));
     return { response, refreshToken, expiresAt };
   }
 

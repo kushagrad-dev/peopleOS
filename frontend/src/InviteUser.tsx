@@ -6,6 +6,7 @@ import axios from "axios";
 import api from "./lib/api";
 
 type Invitation = {
+  delivered: boolean;
   invitationToken: string;
   invitation: { email: string; expiresAt: string };
 };
@@ -97,8 +98,7 @@ export default function InviteUser({ role }: { role: string }) {
         <motion.div {...reveal} className="mt-4 space-y-3" role="status">
           <p className="text-sm text-slate-700">
             Invitation created for {result.invitation.email}. This token is
-            shown only once; share it securely with them. No email is sent
-            automatically.
+            shown only once; share it securely with them. {result.delivered?"Email accepted by the configured mail server.":"Email was not delivered."}
           </p>
           <label className="block text-sm font-medium text-slate-700">
             Invitation token
