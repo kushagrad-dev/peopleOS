@@ -8,7 +8,13 @@ Run `./ops/local-stack.sh` and open [the local frontend](https://localhost:8443)
 
 The [phase tracker](docs/ROADMAP.md#phases-715) lists the scope and launch gaps for phases 7–15. Local email appears in [Mailpit](http://127.0.0.1:8025). Use synthetic data only.
 
+Run `npm run security:check -- --local` with the release running to check dependencies, permissions, container settings, browser headers, backup freshness and the job index. See the [launch checklist](docs/LAUNCH.md).
+
 ## Implemented workflows
+
+- Linked account suspension on exit, session revocation and owner-controlled reactivation.
+- Regional work calendars, editable shifts, scheduled leave credits and opt-in daily reminders.
+- English OCR for scanned policies and static PDF screening for HR records.
 
 - Workspace search, dark mode, onboarding and departure tasks, private documents and letter drafts.
 - Shift scheduling, time correction review, earned leave credits, policy imports and payroll adjustments.

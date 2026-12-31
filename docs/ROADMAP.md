@@ -73,13 +73,13 @@ Phase 6 development acceptance: the local/staging MVP is scoped to the sandbox b
 | Phase | Available in the local release | Remaining work before broader use |
 | --- | --- | --- |
 | 7 · Workspace | Dashboard breakdowns, workspace search, dark theme and reduced motion | Test with assistive technologies, physical devices and representative user roles |
-| 8 · Employee lifecycle | Reporting lines, onboarding and departure tasks, probation dates, review notes, private PDFs and draft letters | Automated access removal, document scanning and retention rules |
-| 9 · Time and leave | Shift scheduling, correction review, monthly reports and HR-posted accrual and carryover | Shift editing and cancellation, regional calendars and unattended posting |
-| 10 · Assistant | Reviewable PDF, text and Markdown imports, page history, CSV metrics and monthly request limits | Evaluate accuracy, privacy and costs with a configured provider. Scanned documents need OCR |
+| 8 · Employee lifecycle | Reporting lines, onboarding and departure tasks, probation dates, review notes, private static PDFs, automatic session revocation on exit and draft letters | Review existing exited accounts, configure malware scanning and approve retention rules |
+| 9 · Time and leave | Shift editing and cancellation, corrections, regional calendars, monthly reports, scheduled accrual and manual carryover | Verify regional holidays, eligibility and annual renewal with HR |
+| 10 · Assistant | Reviewable PDF, text and Markdown imports, page history, CSV metrics and monthly request limits | Evaluate accuracy, privacy and costs with a configured provider. English OCR supports up to five image-only pages. Check mixed layouts and language coverage |
 | 11 · Payroll | Proration, one-time adjustments, revision checks and locked approvals | Validate with payroll specialists, add jurisdiction rules, settlement, post-approval corrections and payments |
-| 12 · Communication | Local inbox, invitations, leave messages, reset codes, preferences and sign-in reminders | Configure outbound mail, bounce handling, retries and scheduled reminders independent of login |
+| 12 · Communication | Local inbox, invitations, leave messages, reset codes, preferences and daily reminders with deferred retries | Configure outbound mail, bounce handling and durable delivery for invitations and decisions |
 | 13 · Billing | Optional Stripe test checkout, portal, trial and subscription updates | Test against a provider account, approve pricing, reconcile invoices, cancellations and refunds, implement live billing |
 | 14 · Operations | Local HTTPS, database health, encrypted snapshots, isolated restore drill and log rotation | Hosted environment, managed secrets, off-site recovery, alert routing and rollback exercises |
-| 15 · Release checks | Shared authentication request counters, proxy configuration, preview notice, browser and accessibility checks | Hosted CI results, sustained load tests, independent security and privacy reviews, approved terms and pilot acceptance |
+| 15 · Release checks | Shared request counters, read-only API, weekly CI configuration, browser and automated accessibility checks | Hosted CI results, production-scale load tests, independent security and privacy reviews, approved terms and pilot acceptance |
 
-Use synthetic records during evaluation. See the [local deployment guide](DEPLOYMENT.md#local-https-release) for backup and inbox access and the [project log](PROJECT_LOG.md) for verification results.
+See the [launch checklist](LAUNCH.md) for outstanding decisions and acceptance checks. Use synthetic records during evaluation. See the [local deployment guide](DEPLOYMENT.md#local-https-release) for backup and inbox access and the [project log](PROJECT_LOG.md) for verification results.

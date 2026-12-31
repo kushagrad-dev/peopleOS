@@ -643,3 +643,7 @@ Added versioned regional calendars with workspace fallback, employee assignments
 ## Read English policy scans on device before HR publication — 1 January 2027
 
 Bundled the English model and worker locally. WebAssembly execution is scoped to the worker response. Import extracts up to five image-only pages in a PDF and leaves text in the HR review form. Verified a synthetic canvas PDF through the deployed HTTPS release and the Chromium regression. Build, lint and dependency checks passed. OCR can make transcription errors, particularly on mixed layouts.
+
+## Record release checks and add scheduled CI and launch checklist — 1 January 2027
+
+Deployed 21 migrations and verified five healthy services, job index freshness, encrypted recovery in a disposable database and the original workspace after test cleanup. Chrome, WebKit and Linux Firefox passed the shift workflow and payslip regressions. Checked nine owner pages at phone and desktop widths and automated desktop accessibility rules. The API suite passed with and without Mailpit. CI is configured for captured mail and a weekly extended run. Added the owner decision checklist in docs/LAUNCH.md. No remote push, external provider activation or public deployment was performed.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -eu
+set -euo pipefail
 cd "$(dirname "$0")/.."
 ./ops/local-stack.sh ps
 curl --fail --silent --show-error --max-time 8 --cacert .env.local-stack/local.crt https://localhost:8443/api/health/database
@@ -10,6 +10,12 @@ docker exec peopleos-release-db-1 psql -v ON_ERROR_STOP=1 -U peopleos_admin -d p
  (SELECT count(*) FROM "AuthSession" WHERE "revokedAt" IS NULL AND "expiresAt">now()) AS sessions,
  (SELECT count(*) FROM "_prisma_migrations" WHERE finished_at IS NOT NULL) AS migrations;'
 docker exec peopleos-release-backup-1 bash -c 'find /snapshots -name "*.dump.gpg" -mmin -1500 | grep -q .'
+docker exec peopleos-release-api-1 node -e '
+const index = process.env.WORKSPACE_JOB_FILE;
+if (!index || Date.now() - require("fs").statSync(index).mtimeMs > 35 * 60000)
+  throw new Error("Workspace job index is stale");
+console.log("Workspace job index is current");
+'
 docker logs --since 15m peopleos-release-api-1 2>&1 | node -e '
 const events=require("fs").readFileSync(0,"utf8").split("\n").flatMap(line=>{
  try { const item=JSON.parse(line); return item.event==="http_request"?[item]:[] }catch{return []}
