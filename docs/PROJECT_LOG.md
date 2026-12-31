@@ -587,3 +587,7 @@ Both builds and all 59 unit tests passed. The PostgreSQL integration suite passe
 ## Local deployment verification — 31 December 2026
 
 Upgraded the running peopleos-release stack to b6c2cdb. All 13 migrations completed. The pre-upgrade synthetic owner could sign in, reload, visit all nine workspace pages at 1366 and 375 pixels, and sign out. Chrome reported no page errors, unexpected HTTP failures, visible alerts or horizontal page overflow. Verified the local TLS certificate with curl and confirmed database readiness. Removed the synthetic verification workspace and disposed of the separate migration test container. The local web, API and database containers remain running.
+
+## Phase 7 dashboard, workspace search and dark theme — 31 December 2026
+
+Added role-filtered workspace search, department, manager and leave breakdowns, linked employee details, persistent workspace theme and cancellable initial data requests. Both builds and frontend lint passed with zero warnings. Browser regression and accessibility checks follow after the workflow pages are integrated.

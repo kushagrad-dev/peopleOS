@@ -1,5 +1,6 @@
+import { useInitialRequest } from "./lib/useInitialRequest";
 import Disclosure from "./Disclosure";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import axios from "axios";
 import api from "./lib/api";
 
@@ -46,20 +47,19 @@ export default function MyLeaveRequests({
   const [busy, setBusy] = useState("");
   const [form, setForm] = useState(emptyForm);
 
-  async function load() {
+  async function load(signal?: AbortSignal) {
     try {
-      const response = await api.get<{ leaves: Leave[] }>("/leaves/my");
+      const response = await api.get<{ leaves: Leave[] }>("/leaves/my", { signal });
       setLeaves(response.data.leaves);
       setLoadError("");
     } catch (error) {
+      if (signal?.aborted) return;
       setLoadError(messageFor(error, "Unable to load your leave requests."));
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }
-  useEffect(() => {
-    void load();
-  }, []);
+  useInitialRequest(load);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

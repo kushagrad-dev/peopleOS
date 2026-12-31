@@ -1,7 +1,8 @@
+import { useInitialRequest } from "./lib/useInitialRequest";
 import EmployeeLeaveBalances from "./EmployeeLeaveBalances";
 import Disclosure from "./Disclosure";
 import EmployeeStatusEditor from "./EmployeeStatusEditor";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import axios from "axios";
 import api from "./lib/api";
 import DepartmentManager from "./DepartmentManager";
@@ -38,8 +39,9 @@ const inputClass =
   "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100";
 
 export default function EmployeeDirectory({
-  onChanged,
+  onChanged, selected,
 }: {
+  selected?: string;
   onChanged: () => void;
 }) {
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -56,26 +58,24 @@ export default function EmployeeDirectory({
   const [editing, setEditing] = useState<Employee | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<EmployeeForm>(blankForm);
-  async function load() {
+  async function load(signal?: AbortSignal) {
     try {
       const [people, depts, archive] = await Promise.all([
-        api.get<{ employees: Employee[] }>("/employees"),
-        api.get<{ departments: Department[] }>("/departments"),
-        api.get<{ employees: Employee[] }>("/employees/archived"),
+        api.get<{ employees: Employee[] }>("/employees", { signal }),
+        api.get<{ departments: Department[] }>("/departments", { signal }),
+        api.get<{ employees: Employee[] }>("/employees/archived", { signal }),
       ]);
       setError("");
       setEmployees(people.data.employees);
       setArchived(archive.data.employees);
       setDepartments(depts.data.departments);
-    } catch {
+    } catch { if (signal?.aborted) return;
       setError("Unable to load employees and departments. Please try again.");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }
-  useEffect(() => {
-    void load();
-  }, []);
+  useInitialRequest(load);
   function startCreate() {
     setEditing(null);
     setForm(blankForm);
@@ -414,6 +414,14 @@ export default function EmployeeDirectory({
         />
         </>
       )}
+      {selected && employees.filter(person => person.id === selected).map(person =>
+        <article key={person.id} className="panel space-y-2">
+          <a className="text-indigo-700 float-right" href="#people">Close profile</a>
+          <h2 className="text-xl font-bold">{person.fullName}</h2>
+          <p>{person.employeeCode} · {person.status} · {person.jobTitle}</p>
+          <p>{person.workEmail}</p>
+          <p>{departments.find(x => x.id===person.departmentId)?.name ?? "No department"} · Joined {person.joiningDate?.slice(0,10) ?? "—"}</p>
+        </article>)}
       {!error && (
         <DepartmentManager
           departments={departments}

@@ -22,9 +22,16 @@ export class OverviewController {
       const notices = await tx.leaveNotification.findMany({
         where: { tenantId, userId }, orderBy: { createdAt: 'desc' }, take: 5,
       });
+      const directory = hr ? await tx.employee.findMany({
+        where: { tenantId, archivedAt: null }, orderBy: { fullName: 'asc' },
+        select: { id: true, fullName: true, employeeCode: true, status: true, jobTitle: true,
+          department: { select: { name: true } }, manager: { select: { fullName: true } } },
+      }) : [];
+      const leaveCounts = await tx.leaveRequest.groupBy({ by: ['status'], where, _count: true });
       return {
+        directory, leaveCounts,
         workspace: tenant.name,
-        employees: hr ? await tx.employee.count({ where: { tenantId, archivedAt: null } }) : null,
+        employees: hr ? directory.length : null,
         departments: hr ? await tx.department.count({ where: { tenantId } }) : null,
         requests: await tx.leaveRequest.count({ where }),
         pending: await tx.leaveRequest.count({ where: { ...where, status: 'PENDING' } }),

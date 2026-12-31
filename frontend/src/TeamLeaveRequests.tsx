@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useInitialRequest } from "./lib/useInitialRequest";
+import { useState } from "react";
 import axios from "axios";
 import api from "./lib/api";
 
@@ -35,13 +36,13 @@ export default function TeamLeaveRequests({
   const [busy, setBusy] = useState("");
   const [notes, setNotes] = useState<Record<string, string>>({});
 
-  async function load() {
-    setLoading(true);
+  async function load(signal?: AbortSignal) {
+
     try {
       const [team, mine] = await Promise.all([
-        api.get<{ leaves: TeamLeave[] }>("/leaves"),
+        api.get<{ leaves: TeamLeave[] }>("/leaves", { signal }),
         api
-          .get<{ leaves: { id: string }[] }>("/leaves/my")
+          .get<{ leaves: { id: string }[] }>("/leaves/my", { signal })
           .catch((error: unknown) => {
             if (axios.isAxiosError(error) && error.response?.status === 404)
               return { data: { leaves: [] as { id: string }[] } };
@@ -52,15 +53,14 @@ export default function TeamLeaveRequests({
       setOwnIds(mine.data.leaves.map((leave) => leave.id));
       setError("");
     } catch (error) {
+      if (signal?.aborted) return;
       setError(messageFor(error, "Unable to load team leave requests."));
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }
 
-  useEffect(() => {
-    void load();
-  }, []);
+  useInitialRequest(load);
 
   async function review(id: string, status: "APPROVED" | "REJECTED") {
     setBusy(id);

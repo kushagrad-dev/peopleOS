@@ -32,7 +32,7 @@ function minor(value: string) {
 }
 
 function PayrollAdmin({ version, onChanged }: { version: number; onChanged: () => void }) {
-  const [period, setPeriod] = useState(new Date().toISOString().slice(0, 7));
+  const [period, setPeriod] = useState(() => new Date().toISOString().slice(0, 7));
   const [people, setPeople] = useState<Person[]>([]);
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [employee, setEmployee] = useState("");
@@ -41,20 +41,19 @@ function PayrollAdmin({ version, onChanged }: { version: number; onChanged: () =
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loadedPeriod, setLoadedPeriod] = useState("");
+  const loading = monthPattern.test(period) && period !== loadedPeriod;
 
   useEffect(() => {
     let active = true;
     if (!monthPattern.test(period)) return;
-    setLoading(true);
-    setError("");
     Promise.all([
       api.get<{ employees: Person[] }>("/payroll/salaries", { params: { period } }),
       api.get<{ runs: RunSummary[] }>("/payroll/runs"),
     ]).then(([salaries, history]) => {
-      if (active) { setPeople(salaries.data.employees); setRuns(history.data.runs); }
+      if (active) { setError(""); setPeople(salaries.data.employees); setRuns(history.data.runs); }
     }).catch(err => { if (active) setError(errorMessage(err)); })
-      .finally(() => { if (active) setLoading(false); });
+      .finally(() => { if (active) setLoadedPeriod(period); });
     return () => { active = false; };
   }, [period, version]);
 

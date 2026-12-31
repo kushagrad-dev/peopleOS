@@ -118,3 +118,30 @@ button:disabled {
     min-height: 36px;
   }
 }
+
+.workspace[data-theme="dark"] {
+  color-scheme: dark;
+  color: #eef2ff;
+  background: #0d1425;
+  --color-white: #1b263c;
+  --color-slate-50: #202e46;
+  --color-slate-100: #283856;
+  --color-slate-200: #41506b;
+  --color-slate-300: #667b9e;
+  --color-slate-400: #b7c7e1;
+  --color-slate-500: #b7c7e1;
+  --color-slate-600: #c9d6ea;
+  --color-slate-700: #dae4fa;
+  --color-slate-800: #edf1ff;
+  --color-slate-900: #f4f7ff;
+  --color-indigo-50: #293254;
+  --color-indigo-100: #333968;
+  --color-indigo-700: #bfc5ff;
+  --color-indigo-800: #d8dcff;
+}
+.workspace[data-theme="dark"] .panel { background:#1b263c; border-color:#41506b }
+.workspace[data-theme="dark"] .text-white { color:white }
+.workspace[data-theme="dark"] :is(.text-indigo-600,.text-indigo-900) { color:#c4c9ff }
+.workspace[data-theme="dark"] :is(.bg-indigo-700,.hover\:bg-indigo-700:hover) {background:#5046c7}
+.workspace[data-theme="dark"] :is(.text-red-700,.text-red-800):not(.bg-red-50) {color:#ffacb3}
+.workspace[data-theme="dark"] :is(input,select,textarea,dialog) { background:#172239;color:#eef2ff }

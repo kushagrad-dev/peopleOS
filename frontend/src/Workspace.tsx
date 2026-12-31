@@ -22,6 +22,7 @@ import {
   ChevronRight,
   ShieldCheck,
 } from "lucide-react";
+import { Insights, Tools, type Person } from "./Insights";
 import api from "./lib/api";
 import { DirectoryTransfer, PersonalTransfer } from "./Transfer";
 import { LeaveBalances, LeaveSettings, LeaveNotifications } from "./LeaveWorkflow";
@@ -39,6 +40,8 @@ const Security = lazy(() => import("./AccountSecurity"));
 type User = { fullName: string; email: string; tenantId: string; role: string };
 type Overview = {
   workspace: string;
+  directory: Person[];
+  leaveCounts: { status: string; _count: number }[];
   employees: number | null;
   departments: number | null;
   requests: number;
@@ -78,6 +81,7 @@ export default function Workspace({
   const hr = ["OWNER", "ADMIN", "HR_MANAGER"].includes(user.role);
   const reviewer = hr || user.role === "MANAGER";
   const [directoryVersion, refreshDirectory] = useState(0);
+  const [dark, setDark] = useState(() => localStorage.getItem("peopleos-theme")==="dark");
   const [route, go] = useState(current);
   const [data, setData] = useState<Overview>();
 
@@ -99,7 +103,7 @@ export default function Workspace({
 
     return true;
   });
-  const [page, label] = links.find(([key]) => key === route) ?? links[0];
+  const [page, label] = links.find(([key]) => key === route.split("/")[0]) ?? links[0];
   const payroll = ["OWNER", "ADMIN"].includes(user.role);
   const leavePage = reviewer ? "team-leave" : "leave";
   useEffect(() => {
@@ -182,7 +186,7 @@ export default function Workspace({
     )
     .slice(0, 3);
   return (
-    <div className="workspace min-h-screen lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
+    <div data-theme={dark ? "dark" : "light"} className="workspace min-h-screen lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
       <a
         className="sr-only focus:not-sr-only focus:absolute focus:z-30 focus:bg-white focus:p-3"
         href="#content"
@@ -264,7 +268,11 @@ export default function Workspace({
             />
             <span className="hidden sm:block shrink-0">{label}</span>
           </div>
-          <div className="flex items-center gap-5 shrink-0">
+          <div className="flex items-center gap-3 shrink-0">
+            <Tools dark={dark} toggle={() => {
+              localStorage.setItem("peopleos-theme", dark ? "light" : "dark");
+              setDark(!dark);
+            }} pages={links.map(([key,title])=>({key,title}))} people={data?.directory ?? []} />
             <a
               href="#leave"
               aria-label={"Notifications, " + (data?.unread ?? 0) + " unread"}
@@ -396,6 +404,7 @@ export default function Workspace({
                         </motion.a>
                       ))}
                     </div>
+                    {data ? <Insights people={data.directory} counts={data.leaveCounts} hr={hr} /> : loading && <div role="status" className="panel motion-safe:animate-pulse h-48">Loading insights…</div>}
                     <div className="grid gap-5 xl:grid-cols-[1.55fr_1fr]">
                       <section className="panel">
                         <div className="flex justify-between gap-2">
@@ -481,7 +490,7 @@ export default function Workspace({
                         refresh();
                       }}
                     />
-                    <People key={directoryVersion} onChanged={refresh} />
+                    <People selected={route.split("/")[1]} key={directoryVersion} onChanged={refresh} />
                   </>
                 )}
                 {page === "invite" && hr && <Invite role={user.role} />}

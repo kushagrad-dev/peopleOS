@@ -15,17 +15,14 @@ type Person = { id: string; fullName: string; userId: string | null; managerUser
 type Notice = { id: string; event: string; createdAt: string; readAt: string | null };
 
 export function LeaveBalances({ version }: { version: number }) {
-  const [year, setYear] = useState(new Date().getUTCFullYear());
+  const [year, setYear] = useState(() => new Date().getUTCFullYear());
   const [rows, setRows] = useState<Balance[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setRows([]);
-    setError("");
     api.get<{ balances: Balance[] }>("/leaves/balances/my", { params: { year } })
-      .then(({ data }) => { if (active) setRows(data.balances); })
+      .then(({ data }) => { if (active) { setRows(data.balances); setError(""); } })
       .catch(err => { if (active) setError(errorMessage(err)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -34,7 +31,7 @@ export function LeaveBalances({ version }: { version: number }) {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="text-lg font-semibold">My leave balances</h2>
       <label className="flex items-center gap-2 text-sm">Balance year
-        <select className={field} value={year} onChange={e => setYear(Number(e.target.value))}>
+        <select className={field} value={year} onChange={e => { setLoading(true); setRows([]); setYear(Number(e.target.value)); }}>
           {Array.from({ length: 101 }, (_, i) => i + 2000).map(y => <option key={y}>{y}</option>)}
         </select>
       </label>
@@ -51,7 +48,7 @@ export function LeaveBalances({ version }: { version: number }) {
 }
 
 export function LeaveSettings({ version, onChanged }: { version: number; onChanged: () => void }) {
-  const [year, setYear] = useState(new Date().getUTCFullYear());
+  const [year, setYear] = useState(() => new Date().getUTCFullYear());
   const [type, setType] = useState("CASUAL");
   const [days, setDays] = useState("0");
   const [policies, setPolicies] = useState<Balance[]>([]);
@@ -64,7 +61,6 @@ export function LeaveSettings({ version, onChanged }: { version: number; onChang
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let active = true;
-    setPolicies([]);
     api.get<{ policies: Balance[] }>("/leaves/policies", { params: { year } })
       .then(({ data }) => { if (active) setPolicies(data.policies); })
       .catch(err => { if (active) setError(errorMessage(err)); });
@@ -92,7 +88,7 @@ export function LeaveSettings({ version, onChanged }: { version: number; onChang
     <h2 className="text-lg font-semibold">Leave settings</h2>
     <p className="text-sm text-slate-500">Set workspace allowances per calendar year. Unconfigured types are not capped; unpaid leave has no cap.</p>
     <form onSubmit={e => void save(e, "policy")} className="flex flex-wrap items-end gap-3">
-      <label className="grid gap-1 text-sm">Allowance year<input className={field} type="number" min="2000" max="2100" required value={year} onChange={e => setYear(Number(e.target.value))}/></label>
+      <label className="grid gap-1 text-sm">Allowance year<input className={field} type="number" min="2000" max="2100" required value={year} onChange={e => { setPolicies([]); setYear(Number(e.target.value)); }}/></label>
       <label className="grid gap-1 text-sm">Allowance type<select className={field} value={type} onChange={e => setType(e.target.value)}>{types.map(t => <option key={t}>{t}</option>)}</select></label>
       <label className="grid gap-1 text-sm">Allowance days<input className={field} type="number" min="0" max="366" required value={days} onChange={e => setDays(e.target.value)}/></label>
       <button className={button} disabled={busy}>Save allowance</button>

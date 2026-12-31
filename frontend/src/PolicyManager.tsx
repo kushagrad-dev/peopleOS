@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useInitialRequest } from "./lib/useInitialRequest";
+import { useState, type FormEvent } from "react";
 import api from "./lib/api";
 import axios from "axios";
 
@@ -12,11 +13,11 @@ export default function PolicyManager({ onChanged }: { onChanged: () => void }) 
   const [content, setContent] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  async function load() {
-    try { setPolicies((await api.get<{ policies: Policy[] }>("/assistant/policies")).data.policies); }
-    catch { setError("Unable to load policies."); }
+  async function load(signal?: AbortSignal) {
+    try { setPolicies((await api.get<{ policies: Policy[] }>("/assistant/policies", { signal })).data.policies); }
+    catch { if (signal?.aborted) return; setError("Unable to load policies."); }
   }
-  useEffect(() => { void load(); }, []);
+  useInitialRequest(load);
   function clear() { setEditing(null); setTitle(""); setContent(""); }
   async function save(event: FormEvent) {
     event.preventDefault();
