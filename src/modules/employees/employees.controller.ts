@@ -9,6 +9,7 @@ import {
   Body,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
   UseGuards,
 } from '@nestjs/common';
@@ -142,7 +143,34 @@ export class EmployeesController {
   ) {
     return this.prisma.inTenant(user.tenantId, async (tx) => {
       await lockSeats(tx, user.tenantId);
-      const current = await tx.employee.findFirst({ where: { id, tenantId: user.tenantId, archivedAt: null }, select: { status: true } });
+      const current = await tx.employee.findFirst({ where: { id, tenantId: user.tenantId, archivedAt: null }, select: {
+        status: true, user: { select: { id: true, role: true, status: true, tenantId: true } },
+      } });
+      const account = current?.user;
+      const changed = ['status'];
+      if (account && (body.status === EmployeeStatus.EXITED || current.status === EmployeeStatus.EXITED)) {
+        const exiting = body.status === EmployeeStatus.EXITED;
+        if (account.tenantId !== user.tenantId || account.id === user.userId || account.role === Role.OWNER ||
+            (user.role !== Role.OWNER && (!exiting || account.role === Role.ADMIN || account.role === Role.HR_MANAGER))) {
+          throw new ForbiddenException('This account requires an authorized workspace owner.');
+        }
+        const identity = { id: account.id, tenantId: user.tenantId };
+        if (exiting) {
+          await tx.user.updateMany({
+            where: identity,
+            data: { ...(account.status === 'ACTIVE' ? { status: 'OFFBOARDED' as const } : {}),
+              resetHash: null, resetUntil: null, emailNotices: false },
+          });
+          await tx.authSession.updateMany({
+            where: { tenantId: user.tenantId, userId: account.id, revokedAt: null },
+            data: { revokedAt: new Date() },
+          });
+          changed.push('accessRevoked');
+        } else if (account.status === 'OFFBOARDED') {
+          await tx.user.updateMany({ where: { ...identity, status: 'OFFBOARDED' }, data: { status: 'ACTIVE' } });
+          changed.push('accessRestored');
+        }
+      }
       if (current?.status === EmployeeStatus.EXITED && body.status !== EmployeeStatus.EXITED) await requireSeat(tx, user.tenantId);
       const result = await tx.employee.updateMany({
         where: {
@@ -167,7 +195,7 @@ export class EmployeesController {
         },
       });
 
-      await recordAudit(tx, user, 'STATUS_CHANGED', 'EMPLOYEE', id, ['status']);
+      await recordAudit(tx, user, 'STATUS_CHANGED', 'EMPLOYEE', id, changed);
       return {
         message: 'Employee status updated successfully',
         employee,

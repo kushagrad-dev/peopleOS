@@ -84,9 +84,18 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     const balanceAfterEdit = await get('/leaves/balances/my?year=2030');
     assert.equal(balanceAfterEdit.balances.find(b => b.leaveType === 'CASUAL').pendingDays, 3);
     const schedule = {employeeId: leave.leave.employeeId, start:'2030-02-04T08:00:00Z',end:'2030-02-04T16:00:00Z', reason:'Day'};
-    await post('/planning/shift',schedule);
+    const scheduled = await post('/planning/shift',schedule);
     await post('/planning/shift',schedule,409);
     assert.equal((await get('/planning/2030-02'))[0].scheduled + (await get('/planning/2030-02'))[1].scheduled,480);
+    const planPath = '/planning/shift/' + scheduled.id;
+    const editShift = {start:schedule.start, end:'2030-02-04T15:00:00Z', reason:'Shorter day', revision:1};
+    assert.equal((await post(planPath+'/edit',editShift)).revision,2);
+    await post(planPath+'/edit',editShift,409);
+    await post(planPath+'/cancel',{revision:1},409);
+    assert.equal((await post(planPath+'/cancel',{revision:2})).status,'CANCELLED');
+    assert.equal((await get('/planning/2030-02')).find(p=>p.own).scheduled,0);
+    await post('/planning/shift',schedule);
+    await request('/employees/'+leave.leave.employeeId+'/status',{method:'PATCH',token:extra.token,body:{status:'EXITED'},expected:403});
     const correction = await post('/planning/correction/'+shift.id, {start:'2025-02-01T07:00:00Z',end:'2025-02-01T08:00:00Z',reason:'Correction'});
     await post('/planning/review/'+correction.id,{status:'APPROVED'},404);
     await request('/leaves/policies',{method:'PATCH',token:extra.token,body:{year:2030,leaveType:'EARNED',allowanceDays:4}});
@@ -479,6 +488,15 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     assert.equal((await createSeat(4)).status, 409);
     assert.equal((await request('/billing', { token: b.token })).data.seatsUsed, 51);
 
+    const updateStatus = status => request('/employees/'+report.id+'/status',
+      {method:'PATCH',token:a.token,body:{status}});
+    await updateStatus('EXITED');
+    await request('/auth/profile',{token:employeeToken,expected:401});
+    const oldLogin = {tenantId:a.tenant,email:'invited@example.test',password};
+    await request('/auth/login',{method:'POST',body:oldLogin,expected:401});
+    await updateStatus('ACTIVE');
+    await request('/auth/profile',{token:employeeToken,expected:401});
+    await request('/auth/login',{method:'POST',body:oldLogin,expected:201});
     await request('/auth/refresh', { method: 'POST', cookie: a.cookie, from: 'https://untrusted.example', expected: 403 });
     const refreshed = await request('/auth/refresh', { method: 'POST', cookie: a.cookie });
     assert.notEqual(refreshed.cookie, a.cookie);

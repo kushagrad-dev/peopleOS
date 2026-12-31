@@ -7,6 +7,7 @@ type Period = {
   end: string;
   status: string;
   reason: string;
+  revision: number;
 };
 type Row = {
   id: string;
@@ -18,6 +19,10 @@ type Row = {
   shifts: Period[];
   timePlans: Period[];
 };
+function localValue(iso: string) {
+  const date = new Date(iso);
+  return new Date(+date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
 const stamp = (s: string) => new Date(s).toLocaleString();
 const hours = (n: number) => (n / 60).toFixed(2);
 export default function Planning({ edit }: { edit: boolean }) {
@@ -54,11 +59,11 @@ export default function Planning({ edit }: { edit: boolean }) {
       wait(false);
     }
   }
-  function range(e: FormEvent<HTMLFormElement>, path: string) {
+  function range(e: FormEvent<HTMLFormElement>, path: string, revision?: number) {
     e.preventDefault();
     const values = Object.fromEntries(new FormData(e.currentTarget));
     void post(path, {
-      ...values,
+      ...values, revision,
       start: new Date(String(values.start)).toISOString(),
       end: new Date(String(values.end)).toISOString(),
     });
@@ -76,19 +81,19 @@ export default function Planning({ edit }: { edit: boolean }) {
       </select>
     </label>
   );
-  const fields = (
+  const rangeFields = (period?: Period) => (
     <>
       <label>
         From
-        <input required type="datetime-local" name="start" />
+        <input required type="datetime-local" name="start" defaultValue={period && localValue(period.start)} />
       </label>
       <label>
         Until
-        <input required type="datetime-local" name="end" />
+        <input required type="datetime-local" name="end" defaultValue={period && localValue(period.end)} />
       </label>
       <label>
         Reason or shift name
-        <input required name="reason" maxLength={300} />
+        <input required name="reason" maxLength={300} defaultValue={period?.reason} />
       </label>
     </>
   );
@@ -120,7 +125,7 @@ export default function Planning({ edit }: { edit: boolean }) {
               onSubmit={(e) => range(e, "shift")}
             >
               {list}
-              {fields}
+              {rangeFields()}
               <button disabled={busy}>Schedule</button>
             </form>
           </details>
@@ -170,6 +175,19 @@ export default function Planning({ edit }: { edit: boolean }) {
           {p.timePlans.map((t) => (
             <div key={t.id} className="py-2">
               {t.status} · {t.reason} · {stamp(t.start)} – {stamp(t.end)}
+              {edit && t.status === "SCHEDULED" && (
+                <details key={t.revision}>
+                  <summary>Edit or cancel shift</summary>
+                  <form className="work-form" onSubmit={(event) => range(event, "shift/" + t.id + "/edit", t.revision)}>
+                    {rangeFields(t)}
+                    <button disabled={busy}>Save shift</button>
+                    <button type="button" disabled={busy} onClick={() => {
+                      if (window.confirm("Cancel this scheduled shift for " + p.fullName + "?"))
+                        void post("shift/" + t.id + "/cancel", { revision: t.revision });
+                    }}>Cancel shift</button>
+                  </form>
+                </details>
+              )}
               {edit &&
                 !p.own &&
                 t.status === "PENDING" &&
@@ -195,7 +213,7 @@ export default function Planning({ edit }: { edit: boolean }) {
                   className="work-form"
                   onSubmit={(e) => range(e, "correction/" + t.id)}
                 >
-                  {fields}
+                  {rangeFields()}
                   <button disabled={busy}>Request correction</button>
                 </form>
               </details>

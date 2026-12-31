@@ -627,3 +627,7 @@ Moved request counters into PostgreSQL, keyed by a digest of action and client a
 Both builds, frontend lint, 62 unit tests and restricted database integration tests with and without test mail passed. The employee, manager and owner workflow passed in Chrome, WebKit and Linux Firefox. Local macOS Firefox could not open its profile, so the Firefox test used the Playwright Docker browser with loopback forwarding. Hosted CI remains unverified.
 
 Upgraded the HTTPS release to 19 migrations. Verified sign-in, nine pages at 375 and 1366 pixels, PDF policy text extraction and logout using a temporary workspace. No horizontal overflow appeared and automated axe checks reported no violations on the nine desktop pages after the contrast fix. Removed the test workspace and restored a fresh encrypted snapshot in isolation with 19 migrations and one original workspace. Verified frontend, API and Mailpit availability. See ROADMAP.md for open release conditions.
+
+## Suspend linked accounts on exit and add audited shift changes — 1 January 2027
+
+Offboarding now revokes active sessions, clears reset codes and stops email notices. Owners can reactivate accounts suspended by this workflow, while prior manual suspensions remain in force. Added revision checks, overlap checks and cancellation history to monthly schedules. Both builds, frontend lint, 62 unit tests and the isolated database workflow passed. The initial test attempted a status change after owner logout and correctly received 401. The revised test verifies offboarding before logout.

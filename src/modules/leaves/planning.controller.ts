@@ -31,6 +31,7 @@ import {
   AuthenticatedUser,
 } from "../auth/decorators/current-user.decorator";
 import { db, WorkspaceInterceptor } from "../../prisma/workspace";
+import { recordAudit } from "../audit/audit-event";
 import { balances, lockLeaves } from "./leave-balances";
 
 class Interval {
@@ -40,6 +41,12 @@ class Interval {
 }
 class Assignment extends Interval {
   @IsUUID() employeeId!: string;
+}
+class Revision {
+  @IsInt() @Min(1) revision!: number;
+}
+class Reschedule extends Interval {
+  @IsInt() @Min(1) revision!: number;
 }
 class Decision {
   @IsIn(["APPROVED", "REJECTED"]) status!: "APPROVED" | "REJECTED";
@@ -147,9 +154,47 @@ export class PlanningController {
       })
     )
       throw new ConflictException("Overlapping shift");
-    return db().timePlan.create({
+    const created = await db().timePlan.create({
       data: { tenantId, employeeId, ...range, status: "SCHEDULED" },
     });
+    await recordAudit(db(), user, "UPDATED", "EMPLOYEE", employeeId, ["shiftScheduled", created.id]);
+    return created;
+  }
+
+  @Post("shift/:id/edit")
+  @Roles(...admin)
+  async editShift(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() body: Reschedule) {
+    return this.changeShift(user, id, body.revision, interval(body));
+  }
+
+  @Post("shift/:id/cancel")
+  @Roles(...admin)
+  async cancelShift(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() body: Revision) {
+    return this.changeShift(user, id, body.revision);
+  }
+
+  private async changeShift(user: AuthenticatedUser, id: string, revision: number, range?: ReturnType<typeof interval>) {
+    const { tenantId } = user;
+    const shift = await db().timePlan.findFirst({ where: { id, tenantId, attendanceId: null },
+      include: { employee: { select: { status: true, archivedAt: true } } } });
+    if (!shift) throw new NotFoundException();
+    if (shift.status !== "SCHEDULED" || shift.revision !== revision)
+      throw new ConflictException("Schedule has changed. Reload before editing.");
+    if (range) {
+      if (shift.employee.archivedAt || shift.employee.status === "EXITED")
+        throw new ConflictException("This employee is no longer active.");
+      if (await db().timePlan.count({ where: {
+        tenantId, employeeId: shift.employeeId, id: { not: id }, status: "SCHEDULED",
+        start: { lt: range.end }, end: { gt: range.start },
+      } })) throw new ConflictException("Overlapping shift");
+    }
+    const result = await db().timePlan.update({
+      where: { id, tenantId, revision, status: "SCHEDULED" },
+      data: { ...(range ?? { status: "CANCELLED" }), revision: { increment: 1 } },
+    });
+    await recordAudit(db(), user, "UPDATED", "EMPLOYEE", shift.employeeId,
+      [range ? "shiftEdited" : "shiftCancelled", id]);
+    return result;
   }
   @Post("correction/:id")
   async request(
