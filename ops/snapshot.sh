@@ -23,6 +23,20 @@ case "${1:-schedule}" in
     test -n "$latest"
     crypt --decrypt "$latest" ;;
   schedule)
-    while true; do save; sleep 86400; done ;;
+    # Share only workspace IDs with opted-in jobs. The API keeps its restricted role.
+    next=0
+    while true; do
+      if psql -XAt -v ON_ERROR_STOP=1 -c 'SELECT "tenantId" FROM "User" WHERE "emailNotices" UNION SELECT "tenantId" FROM "Employee" WHERE "monthlyCredit" > 0' >/jobs/workspaces.tmp; then
+        chmod 444 /jobs/workspaces.tmp
+        mv /jobs/workspaces.tmp /jobs/workspaces
+      else
+        echo 'Job index refresh failed' >&2
+      fi
+      if (( $(date +%s) >= next )); then
+        save
+        next=$(( $(date +%s) + 86400 ))
+      fi
+      sleep 900
+    done ;;
   *) exit 2 ;;
 esac

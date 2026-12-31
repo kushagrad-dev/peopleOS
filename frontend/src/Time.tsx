@@ -10,7 +10,12 @@ type Shift = {
   employee?: { fullName: string; employeeCode: string };
 };
 type Attendance = { linked: boolean; shifts: Shift[] };
-type Calendar = { workingDays: number[]; holidays: string[]; revision: number };
+type Calendar = {
+  region: string;
+  workingDays: number[];
+  holidays: string[];
+  revision: number;
+};
 const card =
   "rounded-xl border border-slate-200 bg-white p-5 space-y-4 shadow-sm";
 const primary =
@@ -73,13 +78,24 @@ function History({ shifts }: { shifts: Shift[] }) {
     </ol>
   );
 }
-function WorkCalendar({ year, edit }: { year: number; edit: boolean }) {
+function WorkCalendar({
+  year,
+  edit,
+  region,
+  published,
+}: {
+  year: number;
+  edit: boolean;
+  region: string;
+  published: () => void;
+}) {
   const { press, reveal } = useMotionEffects();
   const [data, set] = useState<Calendar>();
   const [date, setDate] = useState("");
   const [busy, working] = useState(false);
   const [notice, show] = useState("");
-  const url = "/time/calendar/" + year;
+  const url =
+    "/time/calendar/" + year + "?region=" + encodeURIComponent(region);
   useEffect(() => {
     let active = true;
     api
@@ -105,6 +121,7 @@ function WorkCalendar({ year, edit }: { year: number; edit: boolean }) {
         revision,
       });
       set(saved.data);
+      published();
       show(
         "Published for new requests. Pending requests keep their original days.",
       );
@@ -119,7 +136,7 @@ function WorkCalendar({ year, edit }: { year: number; edit: boolean }) {
       {data && (
         <fieldset disabled={!edit || busy} className="space-y-4">
           <legend className="text-sm text-slate-600">
-            Working days ·{" "}
+            {region || data.region || "Workspace"} · Working days ·{" "}
             {data.revision ? "Revision " + data.revision : "Default calendar"}
           </legend>
           <div className="flex gap-2 flex-wrap">
@@ -227,10 +244,24 @@ function WorkCalendar({ year, edit }: { year: number; edit: boolean }) {
 }
 export default function Time({ edit, team }: { edit: boolean; team: boolean }) {
   const { press } = useMotionEffects();
+  const [error, show] = useState("");
+  const [region, setRegion] = useState("");
+  const [regions, setRegions] = useState<string[]>([]);
+  const [calendarVersion, reloadRegions] = useState(0);
+  useEffect(() => {
+    if (!edit) return;
+    const controller = new AbortController();
+    api
+      .get<string[]>("/time/regions", { signal: controller.signal })
+      .then((r) => setRegions(r.data))
+      .catch(() => {
+        if (!controller.signal.aborted) show("Could not load regions.");
+      });
+    return () => controller.abort();
+  }, [edit, calendarVersion]);
   const [mine, setMine] = useState<Attendance>();
   const [rows, update] = useState<Shift[]>([]);
   const [year, select] = useState(yearNow);
-  const [error, show] = useState("");
   const [version, reload] = useState(0);
   const [busy, working] = useState(false);
   useEffect(() => {
@@ -287,7 +318,7 @@ export default function Time({ edit, team }: { edit: boolean; team: boolean }) {
           <History shifts={mine.shifts} />
         </section>
       )}
-      <Planning edit={edit} key={version} />
+      <Planning regions={regions} edit={edit} key={version} />
       {team && (
         <section className={card}>
           <div className="flex justify-between">
@@ -312,7 +343,47 @@ export default function Time({ edit, team }: { edit: boolean; team: boolean }) {
           <h2 className="font-semibold text-lg">Work calendar</h2>
           <Year value={year} onYear={select} disabled={false} />
         </div>
-        <WorkCalendar year={year} edit={edit} key={year} />
+        {edit && (
+          <form
+            className="work-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setRegion(
+                String(
+                  new FormData(event.currentTarget).get("code"),
+                ).toUpperCase(),
+              );
+            }}
+          >
+            <label>
+              Region code
+              <input
+                name="code"
+                list="calendar-regions"
+                pattern="[a-zA-Z0-9\-]{1,24}"
+                maxLength={24}
+                placeholder="Blank for workspace"
+              />
+              <datalist id="calendar-regions">
+                {regions.map((code) => (
+                  <option key={code} value={code} />
+                ))}
+              </datalist>
+            </label>
+            <button>Open calendar</button>
+            <p>
+              Publish a regional calendar, then assign it in Monthly attendance.
+              Years without a published region use the workspace calendar.
+            </p>
+          </form>
+        )}
+        <WorkCalendar
+          year={year}
+          edit={edit}
+          region={region}
+          key={year + region}
+          published={() => reloadRegions((n) => n + 1)}
+        />
       </section>
     </div>
   );

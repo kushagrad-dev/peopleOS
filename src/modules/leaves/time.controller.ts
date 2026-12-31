@@ -8,6 +8,7 @@ import {
   Get,
   NotFoundException,
   Param,
+  Query,
   ParseIntPipe,
   ParseUUIDPipe,
   Post,
@@ -83,18 +84,50 @@ export class TimeController {
   private get tx() {
     return db();
   }
+  @Get("regions")
+  @Roles(Role.OWNER, Role.ADMIN, Role.HR_MANAGER)
+  async regions(@CurrentUser() actor: AuthenticatedUser) {
+    const rows = await this.tx.workCalendar.findMany({
+      where: { tenantId: actor.tenantId, region: { not: "" } },
+      select: { region: true },
+      distinct: ["region"],
+      orderBy: { region: "asc" },
+    });
+    return rows.map((row) => row.region);
+  }
   @Get("calendar/:year")
   async calendar(
     @CurrentUser() actor: AuthenticatedUser,
     @Param("year", ParseIntPipe) year: number,
+    @Query("region") requested = "",
   ) {
+    if (typeof requested !== "string" || !/^[A-Z0-9-]{0,24}$/.test(requested))
+      throw new BadRequestException("Invalid region");
+    const canEdit = [Role.OWNER, Role.ADMIN, Role.HR_MANAGER].some(
+      (role) => role === actor.role,
+    );
+    const region = canEdit
+      ? requested
+      : ((
+          await this.tx.employee.findFirst({
+            where: { tenantId: actor.tenantId, userId: actor.userId },
+            select: { region: true },
+          })
+        )?.region ?? "");
     if (year < 2020 || year > 2100)
       throw new BadRequestException("Choose a year from 2020 through 2100");
     return (
       (await this.tx.workCalendar.findFirst({
-        where: { tenantId: actor.tenantId, year },
+        where: { tenantId: actor.tenantId, year, region },
         orderBy: { revision: "desc" },
-      })) ?? {
+      })) ??
+      (!canEdit && region
+        ? await this.tx.workCalendar.findFirst({
+            where: { tenantId: actor.tenantId, year, region: "" },
+            orderBy: { revision: "desc" },
+          })
+        : null) ?? {
+        region: "",
         year,
         workingDays: [0, 1, 2, 3, 4, 5, 6],
         holidays: [],
@@ -108,8 +141,9 @@ export class TimeController {
     @CurrentUser() actor: AuthenticatedUser,
     @Param("year", ParseIntPipe) year: number,
     @Body() body: CalendarDto,
+    @Query("region") region = "",
   ) {
-    const current = await this.calendar(actor, year);
+    const current = await this.calendar(actor, year, region);
     if (current.revision !== body.revision)
       throw new ConflictException(
         "Calendar has changed. Reload before saving.",
@@ -122,6 +156,7 @@ export class TimeController {
       data: {
         tenantId: actor.tenantId,
         year,
+        region,
         workingDays: body.workingDays,
         holidays: body.holidays.sort(),
         revision: current.revision + 1,
@@ -140,7 +175,12 @@ export class TimeController {
   }
   private async profile(actor: AuthenticatedUser) {
     return this.tx.employee.findFirst({
-      where: { tenantId: actor.tenantId, userId: actor.userId, archivedAt: null, status: {not: "EXITED"} },
+      where: {
+        tenantId: actor.tenantId,
+        userId: actor.userId,
+        archivedAt: null,
+        status: { not: "EXITED" },
+      },
       select: { id: true },
     });
   }

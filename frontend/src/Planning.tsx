@@ -13,6 +13,9 @@ type Row = {
   id: string;
   fullName: string;
   own: boolean;
+  region: string;
+  monthlyCredit: number;
+  creditStart: string | null;
   scheduled: number;
   worked: number;
   extra: number | null;
@@ -21,11 +24,19 @@ type Row = {
 };
 function localValue(iso: string) {
   const date = new Date(iso);
-  return new Date(+date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  return new Date(+date - date.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
 }
 const stamp = (s: string) => new Date(s).toLocaleString();
 const hours = (n: number) => (n / 60).toFixed(2);
-export default function Planning({ edit }: { edit: boolean }) {
+export default function Planning({
+  edit,
+  regions,
+}: {
+  edit: boolean;
+  regions: string[];
+}) {
   const [month, select] = useState(() => new Date().toISOString().slice(0, 7));
   const [people, set] = useState<Row[]>([]);
   const [version, refresh] = useState(0);
@@ -59,11 +70,16 @@ export default function Planning({ edit }: { edit: boolean }) {
       wait(false);
     }
   }
-  function range(e: FormEvent<HTMLFormElement>, path: string, revision?: number) {
+  function range(
+    e: FormEvent<HTMLFormElement>,
+    path: string,
+    revision?: number,
+  ) {
     e.preventDefault();
     const values = Object.fromEntries(new FormData(e.currentTarget));
     void post(path, {
-      ...values, revision,
+      ...values,
+      revision,
       start: new Date(String(values.start)).toISOString(),
       end: new Date(String(values.end)).toISOString(),
     });
@@ -85,15 +101,30 @@ export default function Planning({ edit }: { edit: boolean }) {
     <>
       <label>
         From
-        <input required type="datetime-local" name="start" defaultValue={period && localValue(period.start)} />
+        <input
+          required
+          type="datetime-local"
+          name="start"
+          defaultValue={period && localValue(period.start)}
+        />
       </label>
       <label>
         Until
-        <input required type="datetime-local" name="end" defaultValue={period && localValue(period.end)} />
+        <input
+          required
+          type="datetime-local"
+          name="end"
+          defaultValue={period && localValue(period.end)}
+        />
       </label>
       <label>
         Reason or shift name
-        <input required name="reason" maxLength={300} defaultValue={period?.reason} />
+        <input
+          required
+          name="reason"
+          maxLength={300}
+          defaultValue={period?.reason}
+        />
       </label>
     </>
   );
@@ -172,19 +203,109 @@ export default function Planning({ edit }: { edit: boolean }) {
             scheduled ·{" "}
             {p.extra === null ? "No schedule" : hours(p.extra) + " h extra"}
           </summary>
+          {edit && (
+            <details className="mt-3">
+              <summary>
+                Calendar and monthly credits · {p.region || "Workspace"} ·{" "}
+                {p.monthlyCredit
+                  ? p.monthlyCredit + " days from " + p.creditStart
+                  : "Off"}
+              </summary>
+              <form
+                className="work-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void post("region/" + p.id, {
+                    region: new FormData(event.currentTarget).get("region"),
+                  });
+                }}
+              >
+                <label>
+                  Calendar
+                  <select key={p.region} name="region" defaultValue={p.region}>
+                    <option value="">Workspace</option>
+                    {Array.from(new Set([...regions, p.region]))
+                      .filter(Boolean)
+                      .map((code) => (
+                        <option key={code}>{code}</option>
+                      ))}
+                  </select>
+                </label>
+                <button disabled={busy}>Assign calendar</button>
+              </form>
+              <form
+                className="work-form"
+                key={String(p.creditStart) + p.monthlyCredit}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const form = new FormData(event.currentTarget);
+                  void post("recurrence/" + p.id, {
+                    start: form.get("start"),
+                    days: Number(form.get("days")),
+                  });
+                }}
+              >
+                <label>
+                  Start month (UTC)
+                  <input
+                    required
+                    name="start"
+                    type="month"
+                    defaultValue={p.creditStart ?? month}
+                  />
+                </label>
+                <label>
+                  Earned days per month
+                  <input
+                    required
+                    name="days"
+                    type="number"
+                    min="0"
+                    max="31"
+                    defaultValue={p.monthlyCredit}
+                  />
+                </label>
+                <button disabled={busy}>Save monthly rule</button>
+                <p>
+                  Set an earned leave allowance first. Posts once per month
+                  through December of the selected year. Set zero to stop. Past
+                  months are unchanged.
+                </p>
+              </form>
+            </details>
+          )}
           {p.timePlans.map((t) => (
             <div key={t.id} className="py-2">
               {t.status} · {t.reason} · {stamp(t.start)} – {stamp(t.end)}
               {edit && t.status === "SCHEDULED" && (
                 <details key={t.revision}>
                   <summary>Edit or cancel shift</summary>
-                  <form className="work-form" onSubmit={(event) => range(event, "shift/" + t.id + "/edit", t.revision)}>
+                  <form
+                    className="work-form"
+                    onSubmit={(event) =>
+                      range(event, "shift/" + t.id + "/edit", t.revision)
+                    }
+                  >
                     {rangeFields(t)}
                     <button disabled={busy}>Save shift</button>
-                    <button type="button" disabled={busy} onClick={() => {
-                      if (window.confirm("Cancel this scheduled shift for " + p.fullName + "?"))
-                        void post("shift/" + t.id + "/cancel", { revision: t.revision });
-                    }}>Cancel shift</button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            "Cancel this scheduled shift for " +
+                              p.fullName +
+                              "?",
+                          )
+                        )
+                          void post("shift/" + t.id + "/cancel", {
+                            revision: t.revision,
+                          });
+                      }}
+                    >
+                      Cancel shift
+                    </button>
                   </form>
                 </details>
               )}

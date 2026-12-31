@@ -47,13 +47,14 @@ export async function balances(tx: Prisma.TransactionClient, tenantId: string, e
 }
 
 export async function enforceBalance(tx: Prisma.TransactionClient, tenantId: string, employeeId: string,
-  leaveType: LeaveType, start: Date, end: Date) {
+  leaveType: LeaveType, start: Date, end: Date, region = "") {
   const first = checkYear(start.getUTCFullYear());
   const last = checkYear(end.getUTCFullYear());
   if (end.getTime() - start.getTime() >= 366 * DAY) throw new BadRequestException('Leave cannot exceed 366 calendar days');
   const chargesByYear: Record<string, number> = {};
   for (let year = first; year <= last; year++) {
-    const calendar = await tx.workCalendar.findFirst({ where: { tenantId, year }, orderBy: { revision: 'desc' } });
+    const calendar = await tx.workCalendar.findFirst({ where: { tenantId, year, region: { in: [region, ''] } },
+      orderBy: [{ region: 'desc' }, { revision: 'desc' }] });
     chargesByYear[year] = chargeDays(calendar, new Date(Math.max(+start, Date.UTC(year, 0, 1))),
       new Date(Math.min(+end, Date.UTC(year, 11, 31))));
     if (leaveType === LeaveType.UNPAID) continue;

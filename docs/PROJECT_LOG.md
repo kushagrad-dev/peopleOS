@@ -635,3 +635,7 @@ Offboarding now revokes active sessions, clears reset codes and stops email noti
 ## Screen employee PDFs and automate defensive release checks — 1 January 2027
 
 Added time-limited PDF parsing in worker threads for uploads and downloads, static PDF restrictions, stricter browser headers, least-privilege database startup checks and a read-only API container. Added npm run security:check and weekly CI configuration. Builds, lint, 62 unit tests, database and file integration tests and both dependency checks passed locally. PDF screening is a format policy, not antivirus. Hosted CI and the deployed checks are tracked separately.
+
+## Add regional calendars, opt-in monthly credits and scheduled reminders — 1 January 2027
+
+Added versioned regional calendars with workspace fallback, employee assignments and annual opt-in rules for earned leave. A 15-minute worker checks eligible scopes using the restricted database role. It shares the daily digest claim with sign-in and releases it on failed delivery. Exit stops further credits. Test coverage includes concurrent credit and reminder workers, disabling rules, regional holiday charging and browser shift edits. Chrome and the extended isolated database suite passed, with 600 overview requests at concurrency five and a 47 ms p95 on this machine.

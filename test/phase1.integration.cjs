@@ -102,6 +102,29 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     const credit = {employeeId:leave.leave.employeeId,year:2030,month:3,days:2};
     assert.equal((await post('/planning/credit',credit)).allowanceDays,6);
     await post('/planning/credit',credit,409);
+    const assignRegion = '/planning/region/'+leave.leave.employeeId;
+    await post(assignRegion,{region:'NORTH'},400);
+    await post('/time/calendar/2030?region=NORTH',{revision:0,workingDays:[0,1,2,3,4,5,6],holidays:['2030-05-01']});
+    await post(assignRegion,{region:'NORTH'});
+    assert.deepEqual(await get('/time/regions'),['NORTH']);
+    const regional = await post('/leaves',{leaveType:'UNPAID',startDate:'2030-05-01',endDate:'2030-05-03',reason:'Regional'});
+    assert.equal(regional.leave.chargeDays,2);
+    const recurrence='/planning/recurrence/'+leave.leave.employeeId;
+    await post(recurrence,{days:1,start:'2030-04'});
+    const { PrismaService } = require('../dist/prisma/prisma.services');
+    const { Automation } = require('../dist/automation');
+    const jobsDb = new PrismaService({datasources:{db:{url:database}}});
+    const jobs = new Automation(jobsDb);
+    try {
+      const run = () => jobs.processScope(extra.tenant,new Date('2030-04-15T00:00:00Z'));
+      await Promise.all([run(),run()]);
+      await run();
+      const annual=await get('/leaves/balances/my?year=2030');
+      assert.equal(annual.balances.find(b=>b.leaveType==='EARNED').allowanceDays,7);
+      await post(recurrence,{days:0,start:'2030-04'});
+      await jobs.processScope(extra.tenant,new Date('2030-05-15T00:00:00Z'));
+      await post('/planning/credit',{...credit,month:5});
+    } finally { await jobsDb.$disconnect(); }
     const records = '/employees/' + leave.leave.employeeId + '/records';
     const onboarding = { kind: 'Onboarding', title: 'Start', notes: 'Synthetic' };
     assert.equal((await post(records, onboarding)).created, 3);
@@ -169,7 +192,8 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
       await post('/auth/login',{...identity,password:reset.password});
     }
     const timings = [];
-    for(let group=0;group<8;group++){
+    const batches = process.env.PEOPLEOS_EXTENDED_QA === '1' ? 120 : 8;
+    for(let group=0;group<batches;group++){
       await Promise.all(Array.from({length:5},async()=>{
         const start=performance.now();
         const overview=await get('/overview');
@@ -177,7 +201,7 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
         timings.push(performance.now()-start);
       }));
     }
-    console.log('Overview, 40 requests at concurrency five, p95 ms',Math.ceil(timings.sort((a,b)=>a-b)[37]));
+    console.log('Overview,', timings.length, 'requests at concurrency five, p95 ms',Math.ceil(timings.sort((a,b)=>a-b)[Math.ceil(timings.length*0.95)-1]));
     const a = await workspace();
     const b = await workspace();
     assert.ok(a.cookie && b.cookie);
@@ -363,6 +387,27 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     assert.equal(finalBalance.approvedDays, 2);
     assert.equal(finalBalance.pendingDays, 0);
     assert.equal(finalBalance.remainingDays, 1);
+    if (process.env.PEOPLEOS_TEST_MAIL === '1') {
+      await request('/auth/security/notices',{method:'POST',body:{emailNotices:true},token:employeeToken,expected:201});
+      const digestDb = new PrismaService({datasources:{db:{url:database}}});
+      const worker = new Automation(digestDb);
+      const previousSmtp = process.env.SMTP_URL;
+      process.env.SMTP_URL = 'smtp://127.0.0.1:11025';
+      try {
+        await Promise.all([worker.processScope(a.tenant),worker.processScope(a.tenant)]);
+        const stamp = () => digestDb.inTenant(a.tenant, async tx => (await tx.user.findUniqueOrThrow({
+          where:{id:employee.data.user.id},select:{lastDigest:true}
+        })).lastDigest);
+        const firstDigest = await stamp();
+        assert.ok(firstDigest);
+        await worker.processScope(a.tenant);
+        assert.deepEqual(await stamp(), firstDigest);
+      } finally {
+        if(previousSmtp===undefined) delete process.env.SMTP_URL;
+        else process.env.SMTP_URL=previousSmtp;
+        await digestDb.$disconnect();
+      }
+    }
     const employeeInbox = (await request('/leaves/notifications', { token: employeeToken })).data.notifications;
     assert.ok(employeeInbox.some(n => n.event === 'APPROVED' && n.leaveId === confirmed.data.leave.id));
     assert.ok(employeeInbox.some(n => n.event === 'REJECTED' && n.leaveId === direct.id));

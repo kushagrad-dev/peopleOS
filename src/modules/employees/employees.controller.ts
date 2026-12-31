@@ -180,6 +180,7 @@ export class EmployeesController {
         },
         data: {
           status: body.status,
+          ...(body.status === EmployeeStatus.EXITED ? {monthlyCredit: 0, creditStart: null, creditActor: null} : {}),
         },
       });
 

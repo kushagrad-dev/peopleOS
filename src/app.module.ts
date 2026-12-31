@@ -1,4 +1,5 @@
 
+import { Automation } from './automation';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { BillingModule } from './modules/billing/billing.module';
@@ -14,6 +15,7 @@ import { DepartmentsModule } from './modules/departments/departments.module';
 import { AuthModule } from './modules/auth/auth.module';
 
 @Module({
+  providers: [Automation],
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,

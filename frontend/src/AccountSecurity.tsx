@@ -218,7 +218,7 @@ export default function AccountSecurity() {
           setBusy(true);
           try{const {data}=await api.post("/auth/security/notices",{emailNotices:e.target.checked});setStatus({...status,...data})}
           catch{setError("Could not save notification preference.")}finally{setBusy(false)}
-        }}/>Email leave decisions and a daily reminder at sign-in for unread notices
+        }}/>Email leave decisions and a daily reminder for unread notices
       </label>}
       {error && (
         <p role="alert" className="text-red-700">
