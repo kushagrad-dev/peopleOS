@@ -37,6 +37,7 @@ button:disabled {
   outline-offset: 3px;
 }
 .workspace {
+  --color-slate-500: #526079;
   background: #f6f7fb;
   color: #19243a;
   overflow-wrap: anywhere;

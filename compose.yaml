@@ -51,6 +51,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?required}
       FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:?required}
       NODE_ENV: production
+      TRUST_WEB_PROXY: "true"
       PORT: 3000
       BILLING_SANDBOX_ENABLED: "false"
     depends_on:

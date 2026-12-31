@@ -432,9 +432,11 @@ function Session() {
             New company? Create a workspace
           </button>
 
-          <p className="mt-8 text-center text-sm text-slate-600">
-            Secure access to your company workspace.
-          </p>
+          <details className="mt-8 text-sm text-slate-600">
+            <summary className="text-center">Preview terms and privacy</summary>
+            <p className="mt-3">Use synthetic records only. In this local preview the operator can access the database, backups and test inbox. Workspace administrators manage employee records and can export data.</p>
+            <p className="mt-2">Leave and payroll previews require human review. No payments are made. Optional external AI requires workspace and individual opt-in. Ask your operator for access, correction or deletion.</p>
+          </details>
         </motion.div>
       </section>
     </main>

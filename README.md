@@ -6,7 +6,13 @@ PeopleOS is a multi-tenant HR SaaS development MVP for lean HR teams. It uses Ne
 
 Run `./ops/local-stack.sh` and open [the local frontend](https://localhost:8443) on this computer. The [deployment guide](docs/DEPLOYMENT.md#local-https-release) covers the self-signed certificate and persistent volume. Use **New company? Create a workspace** with synthetic details, save the company ID, and sign in. Under **Settings**, link your employee profile to use leave and attendance. Configure an authenticator there if desired and save recovery codes privately.
 
+The [phase tracker](docs/ROADMAP.md#phases-715) lists the scope and launch gaps for phases 7–15. Local email appears in [Mailpit](http://127.0.0.1:8025). Use synthetic data only.
+
 ## Implemented workflows
+
+- Workspace search, dark mode, onboarding and departure tasks, private documents and letter drafts.
+- Shift scheduling, time correction review, earned leave credits, policy imports and payroll adjustments.
+- Email preferences, account recovery, encrypted local backups and isolated restore checks.
 
 - Role-specific navigation, Framer Motion transitions and reduced-motion support.
 - Attendance shifts, work calendars, leave charge snapshots and individual leave allocations.
@@ -17,7 +23,7 @@ Run `./ops/local-stack.sh` and open [the local frontend](https://localhost:8443)
 - Leave requests, direct-report review, balances and in-app notifications.
 - Policy-grounded HR assistant with permission-checked reads and explicit leave confirmation.
 - Payroll preview, revision-bound human approval and employee-only PDF and printable HTML payslips.
-- Subscription seat entitlements with synthetic signed events and a role-scoped plan UI.
+- Subscription seat entitlements with synthetic signed events, optional Stripe test checkout and a role-scoped plan UI.
 
 Payroll is preview-only. No automated disbursement, real subscription payments or live provider integration. The optional AI generation adapter is not live-validated. See [roadmap](docs/ROADMAP.md), [project log](docs/PROJECT_LOG.md) and [deployment guide](docs/DEPLOYMENT.md) for acceptance and limits.
 

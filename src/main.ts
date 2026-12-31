@@ -9,6 +9,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, { rawBody: true });
 
   app.setGlobalPrefix('api');
+  if (process.env.TRUST_WEB_PROXY === 'true') app.getHttpAdapter().getInstance().set('trust proxy', 1);
   app.getHttpAdapter().getInstance().disable('x-powered-by');
   app.enableShutdownHooks();
   // Request metadata only: never log query strings, tokens, bodies or employee data.

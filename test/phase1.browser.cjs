@@ -1,5 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { buffer, text } = require('node:stream/consumers');
 const { spawn } = require('node:child_process');
 const { randomUUID, randomBytes } = require('node:crypto');
 const engine = process.env.PEOPLEOS_BROWSER_ENGINE || 'chromium';
@@ -253,12 +254,12 @@ test(engine + ' session, employee core and HR assistant regression', { timeout: 
     await employeePayroll.getByRole('button', { name: 'Download payslip' }).click();
     const download = await downloaded;
     assert.equal(download.suggestedFilename(), 'payslip-2030-06.html');
-    const printSlip = await require('node:fs/promises').readFile(await download.path(), 'utf8');
+    const printSlip = await text(await download.createReadStream());
     assert.ok(printSlip.includes('Browser Invited') && printSlip.replace(/\s/g, ' ').includes('INR 1,050.00'));
     assert.ok(!printSlip.includes('Browser Manager'));
     const pdf = guest.waitForEvent('download');
     await employeePayroll.getByRole('button', { name: 'Download PDF' }).click();
-    const pdfBytes = await require('node:fs/promises').readFile(await (await pdf).path());
+    const pdfBytes = await buffer(await (await pdf).createReadStream());
     assert.equal(pdfBytes.subarray(0, 5).toString(), '%PDF-');
     await managerPayroll.getByRole('button', { name: 'Refresh payslips' }).click();
     await managerPayroll.getByText('Net pay: INR 1,500.00', { exact: true }).waitFor();

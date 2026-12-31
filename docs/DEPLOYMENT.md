@@ -16,14 +16,21 @@ The Compose stack contains the production-mode NestJS API, PostgreSQL and the bu
 - Liveness: GET /api/health. Readiness: GET /api/health/database, plus the production RLS startup check.
 - Logs: `docker compose logs api` emits JSON request metadata, request ID, route, status and latency. No request body, token, or query string. Configure log retention, secret redaction and alerts for sustained errors/latency and failed readiness.
 - Keep the database private. Use encrypted backups and rehearse restoring into a separate environment before real data onboarding. Test migration rollback/recovery, secret rotation and incident response.
-- Rate limits are single-process and a reverse proxy can aggregate client IPs; configure reviewed trusted-proxy settings and shared limits before a multi-instance launch.
+- Authentication request counters are shared through PostgreSQL. Compose trusts one Nginx hop that replaces the forwarded address. Keep the API internal and review client IP handling if adding another proxy.
 - CI uses synthetic credentials and a disposable database. CI container verification is not public deployment or a production security audit.
 - Real subscription provider, pricing, invoices, cancellation, refunds, email delivery, external model evaluation and payroll compliance are separate go-live requirements. No real payments are processed.
 
 ## Local HTTPS release
 
-Run `./ops/local-stack.sh` from the project on a machine with Docker Compose 2.24.4 or newer, OpenSSL and curl. The helper builds the images, deploys migrations, applies the restricted role grants and checks database readiness over HTTPS. It uses a separate Compose project named `peopleos-release` with its own database volume. Only the web proxy is published, on loopback at [https://localhost:8443](https://localhost:8443).
+Run `./ops/local-stack.sh` from the project on a machine with Docker Compose 2.24.4 or newer, OpenSSL and curl. The helper builds the images, deploys migrations, applies the restricted role grants and checks database readiness over HTTPS. It uses a separate Compose project named `peopleos-release` with its own database volume. Open the [frontend](https://localhost:8443) and [test inbox](http://127.0.0.1:8025) on this machine. Both ports bind to loopback. Anyone with local inbox access can read invitations and password reset links. Mailpit captures messages locally. Do not use real employee data.
 
 The generated certificate is self-signed. Browsers may display a trust warning. Inspect the certificate using `openssl x509 -in .env.local-stack/local.crt -noout -fingerprint -sha256`. To verify the API with this certificate, run `curl --cacert .env.local-stack/local.crt https://localhost:8443/api/health/database`. Use synthetic data here.
 
 Keep the ignored `.env.local-stack` directory private and preserve its config alongside a protected database backup. Losing it can prevent access to the database or enrolled authenticators. The helper leaves the development .env files alone. Use `./ops/local-stack.sh ps` for status, `./ops/local-stack.sh stop` to pause, and `./ops/local-stack.sh start` to resume. Running it again without arguments rebuilds and upgrades the local release. Back up the volume before upgrading. The optional `down` command removes the containers and keeps the volume.
+
+## Local verification and recovery
+
+- Run `./ops/status.sh` to check service status, the HTTPS database endpoint, migration and workspace counts, snapshot freshness and recent API latency and errors. These checks run on demand.
+- Run `./ops/local-stack.sh backup` for an extra encrypted PostgreSQL snapshot. The backup service saves on startup and every 24 hours while running. Upgrades also take snapshots before migrations on existing databases and after the stack starts.
+- Snapshots are stored in `.env.local-stack/snapshots` and removed after 14 days by the next successful save. Protect `.env.local-stack/backup-key` separately from the snapshots. Keep a secure copy of the configuration including the MFA key. Storage on a single computer cannot cover loss of the host.
+- Run `./ops/restore-drill.sh` to decrypt the newest snapshot into a disposable PostgreSQL container with networking disabled. Compare the reported counts with the source at backup time. The script removes the test container when finished. It never replaces the running database. A full recovery also needs runtime grants, configuration and sign-in checks.

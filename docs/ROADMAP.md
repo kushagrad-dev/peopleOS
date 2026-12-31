@@ -1,6 +1,8 @@
 # Roadmap
 
-## Local integration update — 31 December 2026
+## Local integration update — 1 January 2027
+
+[Phases 7–15](#phases-715) describe the current local release. Earlier acceptance notes are historical milestones.
 
 The current checkout extends the accepted phase baselines below. It includes the local HTTPS deployment, workspace navigation, authenticator and session controls, owner profile linking, invitation reservations and revocation, employee CSV import and exports, attendance, calendar-aware leave with individual allowances, policy revision numbers and PDF payslips. GitHub main remains the migration lineage. The older backup branch uses a different database schema and cannot be applied to this volume.
 
@@ -66,9 +68,18 @@ Phase 5 development acceptance: complete on 27 December 2026 for payroll preview
 
 Phase 6 development acceptance: the local/staging MVP is scoped to the sandbox billing adapter and container verification. Production rejects sandbox changes and uses Starter only. No provider account or real payment flow, external hosting, or live operational acceptance.
 
-## Post-MVP / go-live backlog
-- Shift planning, onboarding tasks and document management from the product vision.
-- Invitation/notification email delivery; leave accrual and carryover.
-- Live AI model evaluation with privacy reviews and richer policy ingestion.
-- Payroll compliance, real payroll review and corrections, separate payments integration.
-- Production security/privacy review, distributed rate limiting, dependency audits, cross-browser/mobile/accessibility testing, data retention and backup drills.
+## Phases 7–15
+
+| Phase | Available in the local release | Remaining work before broader use |
+| --- | --- | --- |
+| 7 · Workspace | Dashboard breakdowns, workspace search, dark theme and reduced motion | Test with assistive technologies, physical devices and representative user roles |
+| 8 · Employee lifecycle | Reporting lines, onboarding and departure tasks, probation dates, review notes, private PDFs and draft letters | Automated access removal, document scanning and retention rules |
+| 9 · Time and leave | Shift scheduling, correction review, monthly reports and HR-posted accrual and carryover | Shift editing and cancellation, regional calendars and unattended posting |
+| 10 · Assistant | Reviewable PDF, text and Markdown imports, page history, CSV metrics and monthly request limits | Evaluate accuracy, privacy and costs with a configured provider. Scanned documents need OCR |
+| 11 · Payroll | Proration, one-time adjustments, revision checks and locked approvals | Validate with payroll specialists, add jurisdiction rules, settlement, post-approval corrections and payments |
+| 12 · Communication | Local inbox, invitations, leave messages, reset codes, preferences and sign-in reminders | Configure outbound mail, bounce handling, retries and scheduled reminders independent of login |
+| 13 · Billing | Optional Stripe test checkout, portal, trial and subscription updates | Test against a provider account, approve pricing, reconcile invoices, cancellations and refunds, implement live billing |
+| 14 · Operations | Local HTTPS, database health, encrypted snapshots, isolated restore drill and log rotation | Hosted environment, managed secrets, off-site recovery, alert routing and rollback exercises |
+| 15 · Release checks | Shared authentication request counters, proxy configuration, preview notice, browser and accessibility checks | Hosted CI results, sustained load tests, independent security and privacy reviews, approved terms and pilot acceptance |
+
+Use synthetic records during evaluation. See the [local deployment guide](DEPLOYMENT.md#local-https-release) for backup and inbox access and the [project log](PROJECT_LOG.md) for verification results.

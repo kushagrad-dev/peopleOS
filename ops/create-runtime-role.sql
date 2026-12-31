@@ -19,3 +19,4 @@ GRANT SELECT, INSERT, UPDATE ON "EmployeeAllowance" TO peopleos_runtime;
 GRANT SELECT, INSERT, UPDATE ON "EmployeeRecord" TO peopleos_runtime;
 GRANT SELECT, INSERT, UPDATE ON "TimePlan" TO peopleos_runtime;
 GRANT SELECT, INSERT, UPDATE ON "PayrollAdjustment" TO peopleos_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON "RequestWindow" TO peopleos_runtime;

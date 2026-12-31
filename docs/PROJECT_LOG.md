@@ -619,3 +619,11 @@ Added optional hosted test checkout, customer portal, trial duration and verifie
 ## Phase 14 encrypted backups, restore drills and release checks — 31 December 2026
 
 Local Docker now runs a daily encrypted backup job, captures a pre-upgrade snapshot, rotates logs and checks backup age and schema readiness. Verified a restore of the 13-migration release to a disposable, network-isolated PostgreSQL instance. Added operator status output and cross-engine CI checks. Public hosting, managed databases, external alert delivery and hosted deployment credentials remain unconfigured.
+
+## Phase 15 shared rate limits, accessibility fixes and local release verification — 1 January 2027
+
+Moved request counters into PostgreSQL, keyed by a digest of action and client address. The Compose API trusts one Nginx hop. Added a preview privacy notice, improved text contrast and switched payslip tests to download streams. Added a concurrent reset limit check and a 40-request overview sample at concurrency five. This sample cannot establish production capacity.
+
+Both builds, frontend lint, 62 unit tests and restricted database integration tests with and without test mail passed. The employee, manager and owner workflow passed in Chrome, WebKit and Linux Firefox. Local macOS Firefox could not open its profile, so the Firefox test used the Playwright Docker browser with loopback forwarding. Hosted CI remains unverified.
+
+Upgraded the HTTPS release to 19 migrations. Verified sign-in, nine pages at 375 and 1366 pixels, PDF policy text extraction and logout using a temporary workspace. No horizontal overflow appeared and automated axe checks reported no violations on the nine desktop pages after the contrast fix. Removed the test workspace and restored a fresh encrypted snapshot in isolation with 19 migrations and one original workspace. Verified frontend, API and Mailpit availability. See ROADMAP.md for open release conditions.

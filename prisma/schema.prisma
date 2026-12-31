@@ -457,3 +457,11 @@ model PayrollAdjustment {
  reason String
  @@unique([tenantId,employeeId,period])
 }
+
+// Shared transient counters contain only keyed digests, timestamps and totals.
+model RequestWindow {
+  key String @id
+  expires DateTime
+  attempts Int
+  @@index([expires])
+}

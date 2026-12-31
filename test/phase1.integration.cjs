@@ -146,6 +146,16 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
       await request('/auth/profile',{token:temp.token,expected:401});
       await post('/auth/login',{...identity,password:reset.password});
     }
+    const timings = [];
+    for(let group=0;group<8;group++){
+      await Promise.all(Array.from({length:5},async()=>{
+        const start=performance.now();
+        const overview=await get('/overview');
+        assert.equal(overview.employees,2);
+        timings.push(performance.now()-start);
+      }));
+    }
+    console.log('Overview, 40 requests at concurrency five, p95 ms',Math.ceil(timings.sort((a,b)=>a-b)[37]));
     const a = await workspace();
     const b = await workspace();
     assert.ok(a.cookie && b.cookie);
@@ -479,6 +489,19 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     await request('/auth/profile', { token: refreshed.data.accessToken, expected: 401 });
     await request('/auth/refresh', { method: 'POST', cookie: refreshed.cookie, expected: 401 });
     await request('/auth/profile', { token: b.token });
+
+    // The optional mail test above already consumed one request in this window.
+    // Empty bodies fail validation without issuing or sending a reset code.
+    const remaining = process.env.PEOPLEOS_TEST_MAIL === '1' ? 19 : 20;
+    const burst = await Promise.all(Array.from({ length: remaining + 2 }, async () => {
+      const response = await fetch(base + '/auth/request-reset', {
+        method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: '{}',
+      });
+      await response.arrayBuffer();
+      return response.status;
+    }));
+    assert.equal(burst.filter(status => status === 400).length, remaining);
+    assert.equal(burst.filter(status => status === 429).length, 2);
   } finally {
     server.kill();
     await db.$disconnect();
