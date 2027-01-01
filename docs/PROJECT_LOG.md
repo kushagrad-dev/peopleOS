@@ -707,3 +707,7 @@ Published the sample frontend from 7330c3b at https://peopleos-kushagrad.vercel.
 ## Phase 30 connect Vercel to Render and verify hosted sessions — 1 January 2027
 
 Published the reviewed API source to the private deploy/peopleos-render branch at 17fdfee. Deployed a free Singapore Render Node 24 service and dedicated PostgreSQL 16 database. Applied migrations and verified restricted runtime login, then closed external database access. Promoted the connected Vercel build after both health endpoints passed. Verified synthetic registration, sign-in, browser reload and logout on the public alias. Local data was not uploaded. The free database reports expiry on 31 January 2027 at 08:10 UTC. See docs/VERCEL_RENDER.md for limitations and recovery notes.
+
+## Phase 31 apply PeopleOS branding across the website and browser icons — 1 January 2027
+
+Replaced the default favicon with a custom indigo P and mint dot. Updated the shared sign-in, registration, invitation and workspace branding. Frontend lint and production build passed. Deployed to the existing Vercel alias and verified all four hosted icon files against the local files as well as sign-in at 375px and 1366px and registration in Chrome.

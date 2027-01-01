@@ -1,3 +1,4 @@
+import Brand from "./Brand";
 import { motion } from "framer-motion";
 import { transition, useMotionEffects } from "./lib/motion";
 import { PageBoundary } from "./PageBoundary";
@@ -203,8 +204,7 @@ export default function Workspace({
             href="#overview"
             className="flex items-center gap-3 text-xl text-white font-bold tracking-tight"
           >
-            <img width="34" height="34" alt="" src="/favicon.svg" />
-            PeopleOS
+            <Brand />
           </a>
           <button className="text-slate-200 text-sm lg:hidden" onClick={logout}>
             Sign out

@@ -1,3 +1,4 @@
+import Brand from "./Brand";
 import { LazyMotion, MotionConfig, domAnimation } from "framer-motion";
 import * as motion from "framer-motion/m";
 import { useMotionEffects, useMotionReduced } from "./lib/motion";
@@ -221,10 +222,7 @@ function Session() {
         <div className="absolute -bottom-40 -left-32 h-96 w-96 rounded-full bg-violet-600/20 blur-3xl" />
 
         <div className="relative flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-500">
-            <Building2 size={25} />
-          </div>
-          <span className="text-2xl font-bold tracking-tight">PeopleOS</span>
+          <span className="flex text-2xl"><Brand size={44} /></span>
         </div>
 
         <motion.div {...reveal} className="relative max-w-lg">
@@ -268,10 +266,7 @@ function Session() {
       <section className="flex items-center justify-center px-6 py-12 sm:px-12">
         <motion.div {...reveal} className="w-full max-w-md">
           <div className="mb-10 flex items-center gap-3 lg:hidden">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white">
-              <Building2 size={22} />
-            </div>
-            <span className="text-2xl font-bold text-slate-900">PeopleOS</span>
+            <span className="flex text-2xl text-slate-900"><Brand size={40} /></span>
           </div>
 
           {preview ? (

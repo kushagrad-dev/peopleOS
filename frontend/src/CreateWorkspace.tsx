@@ -1,3 +1,4 @@
+import Brand from "./Brand";
 import * as motion from "framer-motion/m";
 import { useMotionEffects } from "./lib/motion";
 import { useState } from "react";
@@ -87,6 +88,7 @@ export default function CreateWorkspace({ onBack, onCreated }: Props) {
           {...reveal}
           className="w-full max-w-md rounded-2xl bg-white p-8 shadow"
         >
+          <div className="mb-5"><Brand /></div>
           <h1 className="text-2xl font-bold">Workspace created</h1>
           <p className="mt-4 text-sm text-slate-600">
             Your company ID is {created.tenantId}. Continue to sign in with your
@@ -110,6 +112,7 @@ export default function CreateWorkspace({ onBack, onCreated }: Props) {
         {...reveal}
         className="w-full max-w-md rounded-2xl bg-white p-8 shadow"
       >
+        <div className="mb-5"><Brand /></div>
         <h1 className="text-2xl font-bold">Create your workspace</h1>
         <p className="mt-2 text-sm text-slate-600">
           Set up your company and owner account.

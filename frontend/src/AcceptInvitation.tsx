@@ -1,3 +1,4 @@
+import Brand from "./Brand";
 import * as motion from "framer-motion/m";
 import { useMotionEffects } from "./lib/motion";
 import { useState } from "react";
@@ -59,9 +60,7 @@ export default function AcceptInvitation({ onBack, onRegistered }: Props) {
         {...reveal}
         className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm"
       >
-        <p className="text-sm font-semibold uppercase tracking-wider text-indigo-600">
-          PeopleOS
-        </p>
+        <Brand />
         <h1 className="mt-3 text-3xl font-bold text-slate-900">
           Accept invitation
         </h1>
