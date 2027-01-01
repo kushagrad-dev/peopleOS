@@ -1,0 +1,83 @@
+1
+00:00:00,000 --> 00:00:07,520
+Welcome to PeopleOS. We'll follow a small team through a workday, using a sample company and fictional employees.
+
+2
+00:00:07,520 --> 00:00:16,040
+After sign-in, Alex sees ten employees across four departments. Engineering has the largest team, with four people.
+
+3
+00:00:16,040 --> 00:00:22,640
+Change the breakdown to job titles. Now we can see which roles are shared across the company.
+
+4
+00:00:22,640 --> 00:00:30,560
+Let's find Maya in the employee directory. Search by name, employee code, email, or job title.
+
+5
+00:00:30,560 --> 00:00:37,320
+Open Maya's profile to check her department and employment details before making any changes.
+
+6
+00:00:37,320 --> 00:00:45,640
+To invite a teammate, enter their name and work email, then choose a role. We'll leave this example unsent.
+
+7
+00:00:45,640 --> 00:00:54,400
+Before planning her week, Maya wants to know how often she can work remotely. Let's ask the policy assistant.
+
+8
+00:00:54,400 --> 00:01:02,680
+The published policy allows two days per week with manager approval. The source is included, even without an external AI provider.
+
+9
+00:01:02,680 --> 00:01:10,920
+Now let's review payroll. Choose an employee and a month to inspect the base salary, allowances, and deductions.
+
+10
+00:01:10,920 --> 00:01:19,000
+Open the draft to compare gross pay, deductions, and net pay for the team. This preview does not transfer money.
+
+11
+00:01:19,000 --> 00:01:28,040
+Alex also needs employee access. In Settings, linking the owner account creates a matching employee profile for time and leave.
+
+12
+00:01:28,040 --> 00:01:35,680
+Alex can now clock in. The open shift records the start time, and the button changes to Clock out.
+
+13
+00:01:35,680 --> 00:01:42,360
+Clocking out closes the shift. The monthly report compares recorded time with scheduled hours.
+
+14
+00:01:42,360 --> 00:01:50,160
+For a day away, Alex opens My leave and chooses Request leave. The form asks for dates and a reason.
+
+15
+00:01:50,160 --> 00:01:57,200
+We'll request one day for a family appointment. Submitting the form sends it for review.
+
+16
+00:01:57,200 --> 00:02:04,840
+The request is pending. In Leave reviews, administrators can set yearly allowances and assign reporting managers.
+
+17
+00:02:04,840 --> 00:02:13,000
+A separate reviewer must decide this request. Alex cannot approve a personal request, even as the workspace owner.
+
+18
+00:02:13,000 --> 00:02:21,800
+Back in Settings, the security panel shows active sessions, sign-in alerts, and two-step authentication coverage.
+
+19
+00:02:21,800 --> 00:02:27,600
+The subscription panel shows the current plan and how many employee seats are in use.
+
+20
+00:02:27,600 --> 00:02:34,720
+Audit history records administrative changes. Use it to check which account made a change and when it happened.
+
+21
+00:02:34,720 --> 00:02:43,004
+Back on the dashboard, the new profile and pending request are reflected in the totals. That completes our tour of PeopleOS.

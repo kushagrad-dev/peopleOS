@@ -719,3 +719,7 @@ Created a private encrypted SQL archive of the hosted database and verified rest
 ## Phase 33 switch hosted PeopleOS database to Neon Singapore — 1 January 2027
 
 Provisioned the free Neon PostgreSQL resource in Singapore. Rehearsed a transactional restore, paused the API for a fresh encrypted export and verified 25 tables, 31 rows and 24 migrations at cutover. Preserved the application keys and verified restricted owner-account access. Updated only the Render service secret file and redeployed the same backend revision. Verified the existing account through Vercel in Chrome, including refresh and logout, then confirmed the new session and revocation in Neon. Left the previous Render database intact with external access closed. No live replication is configured.
+
+## Phase 34 record a narrated PeopleOS product walkthrough — 1 January 2027
+
+Recorded a 2 minute 43 second Chrome walkthrough against a separate local sample workspace and removed that workspace after verification. Exported the 1440 by 900 MP4 with English synthetic narration, embedded captions and 14 chapters to Downloads. Verified full video and audio decoding. The subtitle transcript is included here. The invitation remains unsent and payroll is a draft.
