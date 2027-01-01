@@ -711,3 +711,7 @@ Published the reviewed API source to the private deploy/peopleos-render branch a
 ## Phase 31 apply PeopleOS branding across the website and browser icons — 1 January 2027
 
 Replaced the default favicon with a custom indigo P and mint dot. Updated the shared sign-in, registration, invitation and workspace branding. Frontend lint and production build passed. Deployed to the existing Vercel alias and verified all four hosted icon files against the local files as well as sign-in at 375px and 1366px and registration in Chrome.
+
+## Phase 32 back up Render and rehearse the PostgreSQL migration — 1 January 2027
+
+Created a private encrypted SQL archive of the hosted database and verified restoration with a non-superuser owner in an isolated PostgreSQL 16 container. Confirmed one workspace and one account, 24 completed migrations, 23 enforced row policies at table level and scoped runtime visibility. Removed temporary external access and verified the live health response. Render remains active. Neon Singapore free provisioning requires account-owner Marketplace terms acceptance before cutover.

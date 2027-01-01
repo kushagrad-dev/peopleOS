@@ -29,3 +29,11 @@ node ops/vercel-build.cjs "$CONNECTED_OUT" "$RENDER_ORIGIN"
 ```
 
 Link only the selected output directory to the existing peopleos-kushagrad project. Review vercel deploy --prod --dry before vercel deploy --prod. The upload should contain only dist assets and vercel.json. The connected build proxies /api through the Vercel hostname to keep the refresh cookie on the frontend origin. Keep FRONTEND_ORIGINS limited to the production HTTPS origin. Verify health through the frontend, registration with synthetic data, sign-in, refresh and logout. Revert to the sample deployment if these checks fail.
+
+## External database migration preparation
+
+The first Render export and restore rehearsal succeeded on 1 January 2027. Render remains the source of truth until cutover. Keep the app's MFA and record keys unchanged across the move. Use synthetic data only.
+
+- Use a dedicated migration host, temporarily allow only its address, and remove that rule even if export fails. Run ops/render-export.sh inside the PostgreSQL 16 image with owner PG connection variables, verified TLS, a read-only key at /run/secrets/backup-key and a private writable /snapshots mount. Never run the export concurrently with schema changes. It takes short table locks. Its owner-only read policies exist inside one rolled-back transaction. No runtime role gets these permissions.
+- Use only completed render-*.sql.gpg archives. Files ending in .tmp are incomplete. Store the recovery key separately in protected storage. To rehearse, use `./ops/render-restore-drill.sh .env.render/snapshots/<archive>.sql.gpg`. The drill uses .env.render/backup-key and a disposable network-isolated container. It excludes Render-specific pg_attver metadata and verifies migrations, row-level security and per-workspace visibility.
+- At cutover, pause writes and workers, take a fresh archive, repeat the drill and restore into an empty target transactionally. Verify complete row counts and permissions before updating the API connection. Retain the original instance for rollback, and reconcile any writes before switching back. After login, refresh and logout checks, resume traffic and confirm the public database health response.
