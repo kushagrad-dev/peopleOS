@@ -2,6 +2,7 @@
 # Exercise the hosted config with synthetic keys and no published ports.
 set -euo pipefail
 umask 077
+unset RELEASE_ROOT
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

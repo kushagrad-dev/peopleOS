@@ -671,3 +671,7 @@ Added a bounded Prisma connection pool, scoped indexes, cursor pagination for au
 ## Phase 21 add internal metrics, operational dashboards and recovery checks — 1 January 2027
 
 Prometheus configuration and seven rules validated with promtool. Added the loopback Grafana dashboard, an internal aggregate metrics listener, monitoring checks and incident response documentation. Extended the restore drill to reject unfinished migrations and missing tenant isolation settings. The isolated restore of the previous release passed. Final release checks follow.
+
+## Phase 22 gate deployments and produce release evidence — 1 January 2027
+
+Added CI validation for migration drift, coverage floors based on the measured unit baseline, release notes, checksums, CycloneDX inventories and scheduled encrypted recovery drills. Manual hosted jobs require enabled dedicated runners, with staging preceding production. Fixed an unmodeled audit index and stale backup process by tying container recreation to the script digest. Verified zero schema drift, both hosted configurations, 65 unit tests at 34.53 percent line coverage, 24-migration recovery, active monitoring and security checks. No GitHub job or hosted deployment was run.

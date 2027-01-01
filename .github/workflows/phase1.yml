@@ -3,6 +3,12 @@ on:
   schedule:
     - cron: '20 4 * * 1'
   workflow_dispatch:
+    inputs:
+      target:
+        description: Release destination
+        type: choice
+        options: [verify, staging, production]
+        default: verify
   pull_request:
   push:
     branches: [main, 'phase*']
@@ -36,6 +42,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -44,11 +51,13 @@ jobs:
       - run: npm ci
       - run: npx prisma validate && npx prisma generate
       - run: npx prisma migrate deploy
+      - run: npx prisma migrate diff --from-schema-datasource prisma/schema.prisma --to-schema-datamodel prisma/schema.prisma --exit-code
+      - run: ./ops/test-release.sh
       - name: Provision restricted database role
         run: |
           docker exec -i ${{ job.services.postgres.id }} psql -v ON_ERROR_STOP=1 -U peopleos_test -d peopleos_test < ops/create-runtime-role.sql
           docker exec ${{ job.services.postgres.id }} psql -v ON_ERROR_STOP=1 -U peopleos_test -d peopleos_test -c "ALTER ROLE peopleos_runtime PASSWORD 'local_ci_runtime_only'" 
-      - run: npm test -- --runInBand
+      - run: npm test -- --runInBand --coverage --coverageReporters=text-summary --coverageReporters=lcov
       - run: npm run build
       - run: npm run test:integration
         env:
@@ -56,6 +65,14 @@ jobs:
           PEOPLEOS_EXTENDED_QA: ${{ github.event_name == 'schedule' && '1' || '0' }}
       - run: npm ci && npm run lint && npm run build
         working-directory: frontend
+      - run: ./ops/release-artifacts.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ github.sha }}
+          path: |
+            coverage/release/
+            coverage/lcov.info
+          retention-days: 14
       - run: npm install --no-save --package-lock=false playwright@1.56.1
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: |
@@ -106,3 +123,54 @@ jobs:
         run: docker compose logs --no-color api web
       - if: always()
         run: docker compose --profile ops down -v
+  recovery:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    needs: [verify, docker-smoke]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: ./ops/local-stack.sh
+      - run: npm run security:check -- --local
+      - run: ./ops/restore-drill.sh
+      - run: |
+          for attempt in {1..10}; do
+            if node ops/check-monitoring.cjs; then exit 0; fi
+            sleep 10
+          done
+          exit 1
+      - if: always()
+        run: ./ops/local-stack.sh down
+  staging:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.target != 'verify' && vars.RELEASE_ENABLED == 'true'
+    needs: recovery
+    runs-on: [self-hosted, peopleos-staging]
+    environment: staging
+    concurrency: peopleos-staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: ./ops/release.sh staging build
+      - run: APPROVED_RELEASE="staging-$(git rev-parse --short=12 HEAD)" ./ops/release.sh staging deploy
+    env:
+      RELEASE_ROOT: /etc/peopleos
+  production:
+    if: inputs.target == 'production' && github.ref == 'refs/heads/main' && vars.RELEASE_ENABLED == 'true'
+    needs: staging
+    runs-on: [self-hosted, peopleos-production]
+    environment: production
+    concurrency: peopleos-production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: ./ops/release.sh production build
+      - run: APPROVED_RELEASE="production-$(git rev-parse --short=12 HEAD)" ./ops/release.sh production deploy
+    env:
+      RELEASE_ROOT: /etc/peopleos

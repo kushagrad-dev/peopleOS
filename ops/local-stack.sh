@@ -31,6 +31,7 @@ unset GRAFANA_ADMIN_PASSWORD
 unset RECORD_KEYS RECORD_RETENTION_DAYS CLAMD_HOST
 # Never let a development or hosted connection string override this stack.
 unset STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET STRIPE_RETURN_ORIGIN STRIPE_GROWTH_PRICE STRIPE_SCALE_PRICE STRIPE_TRIAL_DAYS OPENAI_API_KEY OPENAI_MODEL PEOPLEOS_AI_ENABLED SMTP_URL MAIL_FROM PEOPLEOS_DB_ADMIN_PASSWORD PEOPLEOS_MIGRATION_DATABASE_URL PEOPLEOS_RUNTIME_DATABASE_URL JWT_SECRET MFA_KEY FRONTEND_ORIGINS
+export SNAPSHOT_VERSION=$(openssl dgst -sha256 ops/snapshot.sh | awk '{print $NF}')
 stack() {
   docker compose --env-file "$dir/config" -p peopleos-release -f compose.yaml -f ops/compose.local.yaml "$@"
 }

@@ -7,6 +7,8 @@ services:
     volumes:
       - signatures:/var/lib/clamav
   backup:
+    labels:
+      org.peopleos.snapshot: ${SNAPSHOT_VERSION:-manual}
     image: postgres:16
     entrypoint: ["bash", "/snapshot.sh"]
     restart: unless-stopped

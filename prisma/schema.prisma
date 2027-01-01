@@ -237,6 +237,7 @@ model AuditEvent {
   tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, createdAt])
+  @@index([tenantId, createdAt(sort: Desc), id(sort: Desc)], map: "audit_page")
 }
 
 

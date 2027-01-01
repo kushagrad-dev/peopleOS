@@ -4,12 +4,12 @@ umask 077
 cd "$(dirname "$0")/.."
 export RELEASE_ENV=${1:-}
 case "$RELEASE_ENV" in staging|production) ;; *) echo 'Choose staging or production' >&2; exit 2;; esac
-export RELEASE_DIR="$PWD/.env.$RELEASE_ENV"
+export RELEASE_DIR="${RELEASE_ROOT:-$PWD}/.env.$RELEASE_ENV"
 export RELEASE_TAG=${3:-$(git rev-parse --short=12 HEAD)}
 [[ "$RELEASE_TAG" =~ ^[0-9a-f]{7,40}$ ]] || exit 2
 # Environment-specific files are the sole source of hosted secrets.
 stack() {
-  env -i HOME="$HOME" PATH="$PATH" RELEASE_DIR="$RELEASE_DIR" RELEASE_ENV="$RELEASE_ENV" RELEASE_TAG="$RELEASE_TAG" \
+  env -i SNAPSHOT_VERSION="$RELEASE_TAG" HOME="$HOME" PATH="$PATH" RELEASE_DIR="$RELEASE_DIR" RELEASE_ENV="$RELEASE_ENV" RELEASE_TAG="$RELEASE_TAG" \
     docker compose -p "peopleos-$RELEASE_ENV" --env-file "$RELEASE_DIR/config" -f compose.yaml -f ops/compose.hosted.yaml --profile ops "$@"
 }
 config() { stack config --format json | node ops/release-config.cjs "$@"; }
