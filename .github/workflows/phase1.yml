@@ -40,7 +40,7 @@ jobs:
       DATABASE_URL: postgresql://peopleos_test:local_ci_test_only@localhost:5432/peopleos_test?schema=public
       PEOPLEOS_TEST_DATABASE_URL: postgresql://peopleos_runtime:local_ci_runtime_only@localhost:5432/peopleos_test?schema=public
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -89,7 +89,7 @@ jobs:
       JWT_SECRET: local_ci_only_not_a_real_secret_0123456789
       FRONTEND_ORIGINS: https://peopleos.example.test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - run: docker compose --profile ops build migrate api web
@@ -130,7 +130,7 @@ jobs:
     needs: [verify, docker-smoke]
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -154,7 +154,7 @@ jobs:
     environment: staging
     concurrency: peopleos-staging
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - run: ./ops/release.sh staging build
@@ -168,7 +168,7 @@ jobs:
     environment: production
     concurrency: peopleos-production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - run: ./ops/release.sh production build
