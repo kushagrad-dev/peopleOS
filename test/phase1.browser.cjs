@@ -137,22 +137,14 @@ test(engine + ' session, employee core and HR assistant regression', { timeout: 
     await visit(page, 'assistant');
     const assistant = page.locator('#assistant');
     if (engine === 'chromium') {
-      const scan = await context.newPage();
-      await scan.setContent('<canvas width="740" height="260"></canvas>');
-      await scan.evaluate(() => {
-        const canvas = document.querySelector('canvas').getContext('2d');
-        canvas.fillStyle = 'white';
-        canvas.fillRect(0, 0, 740, 260);
-        canvas.fillStyle = 'black';
-        canvas.font = '36px Arial';
-        canvas.fillText('Synthetic policy review', 40, 100);
-        canvas.fillText('Our office opens on Monday.', 40, 165);
-      });
-      const buffer = await scan.pdf({printBackground:true});
-      await scan.close();
-      await assistant.locator('input[accept*=".pdf"]').setInputFiles({name:'scan.pdf',mimeType:'application/pdf',buffer});
-      await page.waitForFunction(() => Array.from(document.querySelectorAll('textarea')).some(
-        item => /policy review/i.test(item.value)), undefined, {timeout:25000});
+      // Use the same raster-only PDF on every OS, independent of installed fonts.
+      const upload = assistant.locator('input[accept*=".pdf"]');
+      await upload.setInputFiles(require('node:path').join(__dirname, 'fixtures', 'policy-scan.pdf'));
+      await page.waitForFunction(() =>
+        document.querySelector('#assistant textarea')?.value ||
+        document.querySelector('#assistant [role="alert"]'), undefined, { timeout: 25000 });
+      assert.deepEqual(await assistant.getByRole('alert').allTextContents(), []);
+      assert.match(await assistant.getByLabel('Policy text').inputValue(), /policy\s+review/i);
     }
     await assistant.getByLabel('Policy title').fill('Browser volunteering');
     await assistant.getByLabel('Policy text').fill('Employees may request two days for volunteering.');

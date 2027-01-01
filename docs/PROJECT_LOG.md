@@ -727,3 +727,7 @@ Recorded a 2 minute 43 second Chrome walkthrough against a separate local sample
 ## Phase 35 prepare the public repository and demo guide — 1 January 2027
 
 Added live demo instructions, evaluation limits and links to the walkthrough and hosting notes. Checked main, remote branches and the six pull request heads. Reviewed four history scan matches as fixtures or documentation. All 105 unit tests and tracked-file checks passed. Local credentials, snapshots, editor files and the local backup branch are excluded from the push.
+
+## Phase 36 Stabilize scanned policy browser regression — 1 January 2027
+
+The main push reached GitHub but Chromium timed out on scanned policy text. Replaced browser-specific PDF rendering with a fixed synthetic raster PDF. Report import errors and unexpected OCR text separately. Local Chrome passed against a fresh isolated PostgreSQL database.
