@@ -1,8 +1,17 @@
 # PeopleOS on Vercel and Render
 
-[Open the frontend](https://peopleos-kushagrad.vercel.app). The first deployment is an interactive sample with no accounts, remote API requests or access to the Docker database. Keep this version live until the Render health check succeeds.
+[Open the frontend](https://peopleos-kushagrad.vercel.app). The connected preview is live. The Vercel production alias forwards /api to [Render](https://peopleos-kushagrad.onrender.com/api/health/database). The deployment uses a separate synthetic workspace and database. Never enter real employee information.
 
-## Render API
+## Current deployment on 1 January 2027
+
+- Vercel project peopleos-kushagrad serves the connected static build. The first sample-only deployment remains a rollback option.
+- Render service peopleos-kushagrad runs Node 24 in Singapore from the private deploy/peopleos-render branch at 17fdfee. Automatic deploys are disabled. The native service runs npm ci with development dependencies, Prisma generation, npm run build and production pruning. It starts with `node --env-file=/etc/secrets/peopleos.env dist/main.js`. Keep the runtime URL and keys in the Render secret file. The Docker Blueprint below is an alternative for a new deployment. Do not create a duplicate service.
+- The free PostgreSQL 16 instance peopleos-kushagrad-db reports expiry on **31 January 2027 at 08:10 UTC**. Arrange an upgrade or an authorized export before expiry to retain the workspace. Direct external database access was closed after migration.
+- The test account and runtime configuration are stored separately under the local ignored .env.render directory. Keep them private and move long-lived keys into managed storage before production use.
+- On 1 January, Chrome verified account creation, login, page reload with session refresh, and logout through the public frontend. Recheck after each deployment.
+
+
+## Provisioning a new Render API
 
 1. Use an isolated Render project and a dedicated Render Postgres 16 database named peopleos. Keep the API and database in the same region. The Blueprint targets the free Singapore web service for evaluation. Confirm plan availability, costs, data region and retention before creating resources. [Free Render Postgres expires after 30 days](https://render.com/docs/free). Use synthetic data only.
 2. Limit external database access to the migration host during setup. Use the operator's secret manager to supply RENDER_MIGRATION_URL (the external owner URL) and RENDER_RUNTIME_PASSWORD (a unique random 32-byte hex value). Set PGSSLROOTCERT to the system CA bundle if it differs from /etc/ssl/cert.pem. Run npm ci and node ops/render-database.cjs in a clean checkout with psql installed. The owner needs schema and role creation permissions. The script deploys migrations, grants limited access to peopleos_runtime and tests that login. It preserves an existing role password. Keep these values out of source control, logs and the frontend. Close external database access after verification.
