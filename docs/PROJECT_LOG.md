@@ -731,3 +731,7 @@ Added live demo instructions, evaluation limits and links to the walkthrough and
 ## Phase 36 Stabilize scanned policy browser regression — 1 January 2027
 
 The main push reached GitHub but Chromium timed out on scanned policy text. Replaced browser-specific PDF rendering with a fixed synthetic raster PDF. Report import errors and unexpected OCR text separately. Local Chrome passed against a fresh isolated PostgreSQL database.
+
+## Phase 37 Support policy PDF import in older browsers — 1 January 2027
+
+The fixed fixture exposed a PDF import error in CI. Load the matching PDF.js compatibility reader and worker for browsers without Map.getOrInsertComputed. Frontend build and local Chrome regression passed.
