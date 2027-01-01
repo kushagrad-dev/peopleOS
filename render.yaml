@@ -1,0 +1,29 @@
+# API only. Provision a dedicated Render Postgres database first, then run
+# ops/render-database.cjs outside the web service. Never supply owner credentials here.
+services:
+  - type: web
+    name: peopleos-kushagrad
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health/database
+    autoDeployTrigger: off
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_WEB_PROXY
+        value: "true"
+      - key: FRONTEND_ORIGINS
+        value: https://peopleos-kushagrad.vercel.app
+      - key: BILLING_SANDBOX_ENABLED
+        value: "false"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MFA_KEY
+        sync: false
+      - key: RECORD_KEYS
+        sync: false

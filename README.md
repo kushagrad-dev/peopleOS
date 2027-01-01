@@ -81,3 +81,5 @@ Integration tests require PEOPLEOS_TEST_DATABASE_URL pointing at a migrated loca
 Protected endpoints derive tenant identity from verified authentication, not a client-supplied tenant filter.
 
 See the [hosted release guide](docs/HOSTING.md) before preparing staging.
+
+See [Vercel and Render deployment](docs/VERCEL_RENDER.md) for the hosted preview and API connection steps.

@@ -699,3 +699,7 @@ Added a repeatable local-only demo script, tested it twice and verified the popu
 ## Phase 28 prepare the Vercel frontend and Render API routing — 1 January 2027
 
 Added an isolated static deployment build with public sample analytics when the API is unavailable. Live builds accept a validated Render hostname and keep cookie paths under /api. Verified lint, build and Vercel dry run. Only static files and deployment configuration are selected for upload.
+
+## Phase 29 publish Vercel preview and prepare Render database provisioning — 1 January 2027
+
+Published the sample frontend from 7330c3b at https://peopleos-kushagrad.vercel.app and verified HTTP 200, interactive charts, no API requests and no credential fields at 375px and 1366px. Verified the connected frontend build locally without publishing it. Checked render.yaml against the Render schema and tested the scoped database bootstrap twice with a non-superuser owner on a disposable PostgreSQL 16 database. All 24 migrations applied. The Render API and database still require Render authorization.
