@@ -2,7 +2,7 @@ import { LazyMotion, MotionConfig, domAnimation } from "framer-motion";
 import * as motion from "framer-motion/m";
 import { useMotionEffects, useMotionReduced } from "./lib/motion";
 import SessionNotice from "./SessionNotice";
-import AccountSecurity from "./AccountSecurity";
+
 import CreateWorkspace from "./CreateWorkspace";
 import AcceptInvitation from "./AcceptInvitation";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -19,6 +19,7 @@ import {
 import api, { type User, signIn, signOut, refreshSession, subscribeSession } from "./lib/api";
 
 // Load shared layout animations with the signed-in workspace.
+const AccountSecurity = lazy(() => import("./AccountSecurity"));
 const Workspace = lazy(() => import("./Workspace"));
 
 export default function App() {
@@ -32,11 +33,17 @@ export default function App() {
   );
 }
 
+const companyId = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+
 function Session() {
   const { press, reveal } = useMotionEffects();
   const [acceptingInvitation, setAcceptingInvitation] = useState(false);
   const [creatingWorkspace, setCreatingWorkspace] = useState(false);
-  const [tenantId, setTenantId] = useState("");
+  const [tenantId, setTenantId] = useState(() => {
+    const company = new URLSearchParams(location.search).get("company") ?? "";
+    return companyId.test(company) ? company.toLowerCase() : "";
+  });
+  const [visible, setVisible] = useState(false);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [recovering, setRecovering] = useState(false);
@@ -75,6 +82,12 @@ function Session() {
     event.preventDefault();
     if(loading) return;
     setError("");
+    if (!companyId.test(tenantId.trim())) {
+      setError("Enter the full company ID including hyphens. Find it in your invitation or ask your workspace owner.");
+      document.getElementById("tenantId")?.focus();
+      return;
+    }
+    setVisible(false);
     setLoading(true);
 
     try {
@@ -110,6 +123,10 @@ function Session() {
     } catch (err) {
       if (axios.isAxiosError(err)) {
         if (err.response?.status === 403 && !recovering) setNeedsCode(true);
+        if (!recovering && err.response?.status === 401) {
+          setError("Sign-in failed. Check the company ID and work email, then show the password to check for extra spaces. If needed, use password recovery.");
+          return;
+        }
         setError(
           (Array.isArray(err.response?.data?.message)
             ? err.response?.data.message.join(" ")
@@ -150,7 +167,7 @@ function Session() {
     <SessionNotice />
     <h1 className="text-xl font-bold">Set up two-step sign-in</h1>
     <p>Save your recovery codes before continuing.</p>
-    <AccountSecurity />
+    <Suspense fallback={<p role="status">Loading security settings…</p>}><AccountSecurity /></Suspense>
     <button className="underline" onClick={()=>void refreshSession().catch(()=>setUser(null))}>Continue to workspace</button>
     <button className="ml-4 underline" onClick={handleLogout}>Sign out</button>
   </main>;
@@ -283,9 +300,11 @@ function Session() {
                 />
                 <input
                   id="tenantId"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   required
                   value={tenantId}
-                  onChange={(e) => setTenantId(e.target.value)}
+                  onChange={(e) => { setTenantId(e.target.value); setNeedsCode(false); setCode(""); }}
                   placeholder="Enter your company tenant ID"
                   className="w-full rounded-xl border border-slate-200 bg-white py-3.5 pl-12 pr-4 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
                 />
@@ -310,7 +329,7 @@ function Session() {
                   required
                   autoComplete="username"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => { setEmail(e.target.value); setNeedsCode(false); setCode(""); }}
                   placeholder="you@company.com"
                   className="w-full rounded-xl border border-slate-200 bg-white py-3.5 pl-12 pr-4 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
                 />
@@ -331,7 +350,7 @@ function Session() {
                 />
                 <input
                   id="password"
-                  type="password"
+                  type={visible ? "text" : "password"}
                   required
                   autoComplete={
                     recovering ? "new-password" : "current-password"
@@ -341,9 +360,18 @@ function Session() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
-                  className="w-full rounded-xl border border-slate-200 bg-white py-3.5 pl-12 pr-4 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                  className="w-full rounded-xl border border-slate-200 bg-white py-3.5 pl-12 pr-20 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
                 />
+                <button type="button" aria-controls="password"
+                  aria-label={visible ? "Hide password" : "Show password"}
+                  onClick={() => setVisible(!visible)}
+                  className="absolute right-1 top-1/2 -translate-y-1/2 px-3 min-h-11 text-sm font-semibold text-indigo-700">
+                  {visible ? "Hide" : "Show"}
+                </button>
               </div>
+              {password.trim() !== password && (
+                <p role="status" className="mt-2 text-sm text-amber-800">Your password starts or ends with a space. Check it before continuing.</p>
+              )}
             </div>
 
             {(needsCode || recovering) && (

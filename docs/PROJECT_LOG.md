@@ -683,3 +683,7 @@ Added a cross-tab session activity signal, inactivity warning and extension, bou
 ## Phase 24 verify the local release and document operator handoff — 1 January 2027
 
 Generated an index of 102 endpoints with a CI freshness check, expanded integration coverage, removed an unused frontend dependency and added workspace, hosting and security guides. The isolated web bundle rollback rehearsal passed. Rebuilt the local HTTPS release, verified both application image gates, navigated nine pages at desktop and phone widths, checked desktop accessibility, imported a PDF and logged out. Removed the synthetic workspace. Local preflight, seven monitoring rules and the encrypted restore drill passed with 24 migrations. See docs/SECURITY.md for scope and docs/LAUNCH.md for hosted and human acceptance work.
+
+## Phase 25 simplify sign-in and expand team insights — 1 January 2027
+
+Added company-only sign-in links, visible password checks and clearer error recovery. Deferred security settings code until needed. Added job and status breakdowns, capped search work and grouped reporting by manager ID in one pass. Frontend lint and production build passed.

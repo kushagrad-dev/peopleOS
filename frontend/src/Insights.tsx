@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Search, Sun, Moon, X } from "lucide-react";
 import { motion } from "framer-motion";
 import { useMotionReduced } from "./lib/motion";
@@ -26,23 +26,21 @@ export function Tools({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, search] = useState("");
-  const options = [
-    ...pages,
-    ...people.map((p) => ({
-      key: "people/" + p.id,
-      title:
-        p.fullName +
-        " · " +
-        p.employeeCode +
-        " · " +
-        (p.department?.name ?? "Unassigned"),
-    })),
-  ].filter((p) => p.title.toLowerCase().includes(query.toLowerCase().trim()));
+  const options = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    const matches = pages.filter(p => p.title.toLowerCase().includes(term));
+    for (const p of people) {
+      if (matches.length >= 30) break;
+      const title = [p.fullName, p.employeeCode, p.department?.name ?? "Unassigned"].join(" · ");
+      if (title.toLowerCase().includes(term)) matches.push({ key: "people/" + p.id, title });
+    }
+    return matches;
+  }, [query, pages, people]);
   return (
     <>
       <button
         aria-label="Search workspace"
-        className="flex items-center gap-2 rounded-lg border border-slate-200 p-2"
+        className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-slate-200 p-2"
         onClick={() => {
           search("");
           dialog.current?.showModal();
@@ -51,7 +49,7 @@ export function Tools({
         <Search size={17} />
         <span className="hidden md:inline">Search</span>
       </button>
-      <button aria-label="Dark mode" aria-pressed={dark} onClick={toggle}>
+      <button className="grid min-h-11 min-w-11 place-items-center" aria-label="Dark mode" aria-pressed={dark} onClick={toggle}>
         {dark ? <Sun size={18} /> : <Moon size={18} />}
       </button>
       <dialog
@@ -63,7 +61,7 @@ export function Tools({
           <input
             aria-label="Search pages and people"
             placeholder="Find a page or person"
-            className="flex-1 rounded-lg border p-3"
+            className="min-w-0 flex-1 rounded-lg border p-3"
             value={query}
             onChange={(e) => search(e.target.value)}
           />
@@ -101,16 +99,22 @@ export function Insights({
   const [mode, select] = useState(hr ? "Departments" : "Leave");
   const reduced = useMotionReduced();
   const totals = new Map<string, number>();
+  const teams = new Map<string, { label: string; members: Person[] }>();
   if (mode === "Leave") counts.forEach((r) => totals.set(r.status, r._count));
-  else
-    for (const p of people) {
-      const label =
-        mode === "Managers"
-          ? (p.manager?.fullName ?? "No manager")
-          : (p.department?.name ?? "Unassigned");
-      if (p.status !== "EXITED")
-        totals.set(label, (totals.get(label) ?? 0) + 1);
+  else for (const person of people) {
+    if (person.status === "EXITED") continue;
+    if (mode === "Managers") {
+      const id = person.manager?.id ?? "unassigned";
+      const team = teams.get(id) ?? { label: person.manager?.fullName ?? "No manager", members: [] };
+      team.members.push(person);
+      teams.set(id, team);
+      totals.set(id, team.members.length);
+    } else {
+      const label = mode === "Job titles" ? person.jobTitle || "Unassigned" :
+        mode === "Employment status" ? person.status : person.department?.name ?? "Unassigned";
+      totals.set(label, (totals.get(label) ?? 0) + 1);
     }
+  }
   const sum = [...totals.values()].reduce((a, b) => a + b, 0);
   return (
     <section className="panel">
@@ -127,10 +131,15 @@ export function Insights({
           >
             <option>Departments</option>
             <option>Managers</option>
+            <option>Job titles</option>
+            <option>Employment status</option>
             <option>Leave</option>
           </select>
         )}
       </div>
+      {sum > 0 && <p role="status" className="mt-2 text-sm text-slate-600">
+        {mode === "Leave" ? `${sum} requests` : `${sum} employees excluding exits`} · {totals.size} groups
+      </p>}
       {!sum ? (
         <p className="py-3 text-sm text-slate-600">
           {mode === "Leave"
@@ -146,8 +155,8 @@ export function Insights({
                 key={label}
                 className="grid grid-cols-[minmax(6rem,26%)_1fr_auto] items-center gap-4 text-sm"
               >
-                <span>{label}</span>
-                <div className="rounded-full h-3 bg-slate-100">
+                <span className="wrap-anywhere">{teams.get(label)?.label ?? label}</span>
+                <div aria-hidden="true" className="rounded-full h-3 bg-slate-100">
                   <motion.div
                     className="rounded-full h-full"
                     initial={false}
@@ -168,9 +177,9 @@ export function Insights({
         </ul>
       )}
     {hr && mode === "Managers" && <details className="mt-5 text-sm"><summary>Reporting structure</summary>
-      {[...new Set(people.map(p=>p.manager?.id))].map(id=>
-        <div key={id??"unassigned"} className="mt-3"><strong>{people.find(p=>p.manager?.id===id)?.manager?.fullName??"No manager"}</strong>
-          <ul className="ml-3 border-l pl-4">{people.filter(p=>p.manager?.id===id).map(p=><li key={p.id}><a className="text-indigo-700" href={"#people/"+p.id}>{p.fullName} · {p.employeeCode}</a></li>)}</ul>
+      {[...teams].map(([id, team]) =>
+        <div key={id} className="mt-3"><strong>{team.label}</strong>
+          <ul className="ml-3 border-l pl-4">{team.members.map(p=><li key={p.id}><a className="text-indigo-700" href={"#people/"+p.id}>{p.fullName} · {p.employeeCode}</a></li>)}</ul>
         </div>)}
     </details>}
     </section>
