@@ -360,7 +360,12 @@ export default function Workspace({
             </p>
           )}
           <PageBoundary key={page}>
-            <Suspense fallback={<p role="status">Loading page…</p>}>
+            <Suspense fallback={<div role="status" className="panel space-y-4 motion-safe:animate-pulse">
+              <span className="sr-only">Loading page…</span>
+              <div aria-hidden="true" className="h-6 w-2/5 rounded bg-slate-200" />
+              <div aria-hidden="true" className="h-24 rounded bg-slate-100" />
+              <div aria-hidden="true" className="h-12 rounded bg-slate-100" />
+            </div>}>
               <motion.div
                 {...reveal}
                 initial={page === "overview" ? false : reveal.initial}
@@ -404,6 +409,15 @@ export default function Workspace({
                         </motion.a>
                       ))}
                     </div>
+                    {user.role==="OWNER" && data?.employees===0 && <section className="panel space-y-3">
+                      <h2 className="text-lg font-semibold">Set up your workspace</h2>
+                      <p className="text-sm text-slate-600">Start with your own employee profile to use attendance and leave. Then add a department and invite your team.</p>
+                      <div className="flex flex-wrap gap-4 text-sm font-medium text-indigo-700">
+                        <a href="#settings" className="underline">Link your profile</a>
+                        <a href="#people" className="underline">Add departments</a>
+                        <a href="#invite" className="underline">Invite teammates</a>
+                      </div>
+                    </section>}
                     {data ? <Insights people={data.directory} counts={data.leaveCounts} hr={hr} /> : loading && <div role="status" className="panel motion-safe:animate-pulse h-48">Loading insights…</div>}
                     <div className="grid gap-5 xl:grid-cols-[1.55fr_1fr]">
                       <section className="panel">

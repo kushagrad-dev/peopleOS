@@ -116,7 +116,7 @@ button:disabled {
     font-size: 16px;
   }
   .workspace main button {
-    min-height: 36px;
+    min-height: 44px;
   }
 }
 

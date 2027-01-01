@@ -1,6 +1,7 @@
 import { LazyMotion, MotionConfig, domAnimation } from "framer-motion";
 import * as motion from "framer-motion/m";
 import { useMotionEffects, useMotionReduced } from "./lib/motion";
+import SessionNotice from "./SessionNotice";
 import AccountSecurity from "./AccountSecurity";
 import CreateWorkspace from "./CreateWorkspace";
 import AcceptInvitation from "./AcceptInvitation";
@@ -50,6 +51,8 @@ function Session() {
     let cancelled = false;
     sessionStorage.removeItem("peopleos_token");
     const unsubscribe = subscribeSession(setUser);
+    const expired = () => setMessage("Signed out after inactivity. Please sign in again.");
+    window.addEventListener("peopleos:expired",expired);
     refreshSession()
       .catch((err) => {
         if (
@@ -64,11 +67,13 @@ function Session() {
     return () => {
       cancelled = true;
       unsubscribe();
+      window.removeEventListener("peopleos:expired",expired);
     };
   }, []);
 
   async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if(loading) return;
     setError("");
     setLoading(true);
 
@@ -142,6 +147,7 @@ function Session() {
     );
 
   if (user?.enrollMfa) return <main className="mx-auto max-w-xl space-y-4 p-6">
+    <SessionNotice />
     <h1 className="text-xl font-bold">Set up two-step sign-in</h1>
     <p>Save your recovery codes before continuing.</p>
     <AccountSecurity />
@@ -157,6 +163,7 @@ function Session() {
           </main>
         }
       >
+        <SessionNotice />
         <Workspace user={user} logout={handleLogout} />
       </Suspense>
     );

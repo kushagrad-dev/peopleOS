@@ -12,8 +12,8 @@ export type User = {
 
 type Session = { accessToken: string; user: User };
 const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
-const authApi = axios.create({ baseURL, withCredentials: true });
-const api = axios.create({ baseURL });
+const authApi = axios.create({ baseURL, timeout:20000, withCredentials: true });
+const api = axios.create({ baseURL, timeout:30000 });
 let accessToken: string | null = null;
 let identity: string | null = null;
 let sessionVersion = 0;
@@ -29,13 +29,26 @@ function withSessionLock<T>(action: () => Promise<T>): Promise<T> {
 
 channel?.addEventListener('message', (event) => {
   if (event.data === 'changed') setSession(null);
+  if (event.data === 'activity' && accessToken) window.dispatchEvent(new Event('peopleos:activity'));
 });
+
+function active() {
+  window.dispatchEvent(new Event('peopleos:activity'));
+  channel?.postMessage('activity');
+}
+
+export function expireSession() {
+  if (!accessToken) return;
+  setSession(null);
+  window.dispatchEvent(new Event('peopleos:expired'));
+}
 
 function setSession(session: Session | null) {
   const nextIdentity = session ? session.user.tenantId + ':' + session.user.id : null;
   if (nextIdentity !== identity) sessionVersion++;
   identity = nextIdentity;
   accessToken = session?.accessToken ?? null;
+  if(session) active();
   listeners.forEach((listener) => listener(session?.user ?? null));
 }
 
@@ -87,7 +100,19 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-api.interceptors.response.use(undefined, async (error: unknown) => {
+api.interceptors.response.use(response => {
+  if (accessToken && response.config.headers.Authorization === 'Bearer '+accessToken) active();
+  return response;
+}, async (error: unknown) => {
+  if (axios.isAxiosError(error) && error.config && !axios.isCancel(error) && navigator.onLine &&
+    error.config.method==='get' && (!error.response || [502,503,504].includes(error.response.status))) {
+    const request=error.config as typeof error.config & { networkRetry?:boolean; sessionVersion?:number };
+    if (!request.networkRetry && request.sessionVersion===sessionVersion) {
+      request.networkRetry=true;
+      await new Promise(resolve=>setTimeout(resolve,600));
+      if (!request.signal?.aborted && request.sessionVersion===sessionVersion && !loggingOut) return api(request);
+    }
+  }
   if (!axios.isAxiosError(error) || error.response?.status !== 401 ||
       !error.config || !accessToken || loggingOut) throw error;
 

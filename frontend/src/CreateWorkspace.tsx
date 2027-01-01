@@ -33,6 +33,7 @@ export default function CreateWorkspace({ onBack, onCreated }: Props) {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if(loading) return;
     setError("");
     if (form.password !== form.confirm) {
       setError("Passwords do not match.");
@@ -173,6 +174,7 @@ export default function CreateWorkspace({ onBack, onCreated }: Props) {
               value={form.password}
               onChange={(e) => update("password", e.target.value)}
             />
+            <span className="text-sm text-slate-600">Use a unique passphrase with at least 12 characters and up to 72 UTF-8 bytes.</span>
           </label>
           <label className="block text-sm font-medium">
             Confirm password

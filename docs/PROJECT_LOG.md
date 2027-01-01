@@ -675,3 +675,7 @@ Prometheus configuration and seven rules validated with promtool. Added the loop
 ## Phase 22 gate deployments and produce release evidence — 1 January 2027
 
 Added CI validation for migration drift, coverage floors based on the measured unit baseline, release notes, checksums, CycloneDX inventories and scheduled encrypted recovery drills. Manual hosted jobs require enabled dedicated runners, with staging preceding production. Fixed an unmodeled audit index and stale backup process by tying container recreation to the script digest. Verified zero schema drift, both hosted configurations, 65 unit tests at 34.53 percent line coverage, 24-migration recovery, active monitoring and security checks. No GitHub job or hosted deployment was run.
+
+## Phase 23 improve session warnings, resilient reads and workspace onboarding — 1 January 2027
+
+Added a cross-tab session activity signal, inactivity warning and extension, bounded GET-only retries, request timeouts, root error fallback, loading skeleton, larger phone controls and initial owner setup links. Builds, lint and all three browser workflows passed, including the Chrome clock simulation and a 375-pixel settings layout check.

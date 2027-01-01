@@ -317,6 +317,19 @@ test(engine + ' session, employee core and HR assistant regression', { timeout: 
     await billing.getByRole('heading', { name: 'Growth plan active' }).waitFor();
     await managerContext.close();
     await isolated.close();
+    if (engine === 'chromium') {
+      await page.clock.install();
+      await page.reload();
+      await billing.getByRole('heading',{name:'Growth plan active'}).waitFor();
+      await page.waitForLoadState('networkidle');
+      await page.clock.fastForward(28*60000);
+      const extend=page.getByRole('button',{name:'Stay signed in'});
+      await extend.click();
+      await extend.waitFor({state:'hidden'});
+      await page.setViewportSize({width:375,height:820});
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      await page.setViewportSize({width:1280,height:800});
+    }
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await Promise.all([login(page).waitFor(), login(second).waitFor()]);
     assert.ok(!(await context.cookies()).some((item) => item.name === 'peopleos_refresh'));
