@@ -45,3 +45,7 @@ SCHEMA_COMPATIBLE=yes APPROVED_RELEASE="staging-$oldtag" ./ops/release.sh stagin
 This changes application images only. For incompatible schemas stop writes and follow the [recovery runbook](RECOVERY.md). Never reverse migrations automatically.
 
 For GitHub Actions, protect main and the staging and production environments with required reviewers. Use dedicated self-hosted runners labeled peopleos-staging and peopleos-production restricted to trusted release jobs. Set RELEASE_ENABLED=true only once isolation and approvals are verified. Dispatch the workflow from main. Production depends on staging. Verify results on each host and record approval and recovery evidence.
+
+## Preflight checks
+
+Run `./ops/test-release.sh` to test both configurations with synthetic inputs. The checker rejects reuse of the backup key, retention outside 0–36500 days, insecure mail transport, a missing or test sender with configured mail, and enabled AI without provider settings or a positive integer monthly limit. Confirm sender ownership and provider access separately.

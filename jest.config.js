@@ -7,7 +7,7 @@ module.exports = {
   },
   testEnvironment: 'node',
   coverageThreshold: {
-    global: { statements: 32, functions: 22, lines: 34, branches: 20 },
+    global: { statements: 38, functions: 32, lines: 40, branches: 27 },
   },
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   collectCoverageFrom: [

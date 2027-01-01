@@ -26,6 +26,24 @@ PEOPLEOS_MIGRATION_DATABASE_URL=postgresql://peopleos_admin:$admin@db:5432/peopl
 PEOPLEOS_RUNTIME_DATABASE_URL=postgresql://peopleos_runtime:$(openssl rand -hex 32)@db:5432/peopleos
 VARS
   ./ops/release.sh "$env" check abc01234
-  echo 'FRONTEND_ORIGINS=http://untrusted.test' >> "$dir/config"
-  if ./ops/release.sh "$env" check abc01234 >/dev/null 2>&1;then echo 'Invalid config accepted' >&2;exit 1;fi
+  cp "$dir/config" "$dir/original"
+  reject() {
+    cp "$dir/original" "$dir/config"
+    printf '%s\n' "$@" >> "$dir/config"
+    if ./ops/release.sh "$env" check abc01234 >/dev/null 2>&1; then
+      echo "Invalid config accepted in $env" >&2
+      exit 1
+    fi
+  }
+  reject 'FRONTEND_ORIGINS=http://untrusted.test'
+  reject "JWT_SECRET=$(cat "$dir/backup-key")"
+  reject 'RECORD_RETENTION_DAYS=-1'
+  reject 'RECORD_RETENTION_DAYS=36501'
+  reject 'SMTP_URL=smtp://mail.example.org'
+  reject 'SMTP_URL=smtps://mail.example.org'
+  reject 'PEOPLEOS_AI_ENABLED=true'
+  reject 'PEOPLEOS_AI_ENABLED=true' 'OPENAI_API_KEY=fixture' 'OPENAI_MODEL=fixture' 'PEOPLEOS_AI_MONTHLY_LIMIT=0'
+  cp "$dir/original" "$dir/config"
+  printf '%s\n' 'SMTP_URL=smtps://mail.example.org' 'MAIL_FROM=hr@example.org' >> "$dir/config"
+  ./ops/release.sh "$env" check abc01234
 done

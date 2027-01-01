@@ -6,7 +6,7 @@ PeopleOS is a multi-tenant HR SaaS development MVP for lean HR teams. It uses Ne
 
 Run `./ops/local-stack.sh` and open [the local frontend](https://localhost:8443) on this computer. The [deployment guide](docs/DEPLOYMENT.md#local-https-release) covers the self-signed certificate and persistent volume. Use **New company? Create a workspace** with synthetic details, save the company ID, and sign in. Under **Settings**, link your employee profile to use leave and attendance. Configure an authenticator there if desired and save recovery codes privately.
 
-The [phase tracker](docs/ROADMAP.md#phases-715) covers phases 7–24. Read the [workspace guide](docs/WORKSPACE.md), [API reference](docs/API.md), [security report](docs/SECURITY.md) and [operations runbook](docs/RECOVERY.md). Local email appears in [Mailpit](http://127.0.0.1:8025). Use synthetic data only.
+The [phase tracker](docs/ROADMAP.md#phases-715) covers phases 7–27. Read the [workspace guide](docs/WORKSPACE.md), [API reference](docs/API.md), [security report](docs/SECURITY.md) and [operations runbook](docs/RECOVERY.md). Local email appears in [Mailpit](http://127.0.0.1:8025). Use synthetic data only.
 
 Run `npm run security:check -- --local` with the release running to check dependencies, permissions, container settings, browser headers, backup freshness and the job index. See the [launch checklist](docs/LAUNCH.md).
 

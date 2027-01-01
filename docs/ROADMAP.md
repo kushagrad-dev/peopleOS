@@ -97,3 +97,11 @@ Phase 6 development acceptance: the local/staging MVP is scoped to the sandbox b
 | 24 · Handoff | API index, admin and employee guides, local release tests and evidence | Independent review, commercial requirements and pilot acceptance |
 
 See the [launch checklist](LAUNCH.md) for outstanding decisions and acceptance checks. Use synthetic records during evaluation. See the [local deployment guide](DEPLOYMENT.md#local-https-release) for backup and inbox access and the [project log](PROJECT_LOG.md) for verification results.
+
+## Local follow-up through Phase 27
+
+- Phase 25 added company sign-in links, password feedback and team breakdowns.
+- Phase 26 added payroll draft consistency checks and improved the offline HR assistant.
+- Phase 27 added repeatable synthetic data, stricter hosted configuration checks, real payslip PDF integration checks and higher automated coverage floors.
+
+See the [workspace guide](WORKSPACE.md#local-demo) and [release evidence](SECURITY.md). Hosted acceptance remains open.

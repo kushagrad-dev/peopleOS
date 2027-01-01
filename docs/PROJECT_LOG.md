@@ -691,3 +691,7 @@ Added company-only sign-in links, visible password checks and clearer error reco
 ## Phase 26 guard payroll approvals and improve offline policy answers — 1 January 2027
 
 Added stale draft detection, calendar and amount validation, indexed monthly adjustments, payslip counts and attributed offline excerpts. Added 20 unit cases and a real database regression for salary changes before approval. All 85 unit tests passed with 35% backend line coverage. Integration passed with isolated PostgreSQL and Mailpit. Both builds and lint checks passed.
+
+## Phase 27 verify demo data, payslip access and hosted configuration — 1 January 2027
+
+Added a repeatable local-only demo script, tested it twice and verified the populated workspace at phone width. Reviewed a draft without approval. Confirmed all nine pages at two widths, automated desktop accessibility checks and PDF import. Raised backend line coverage from 34.53% to 40.07% across 105 passing unit tests. The real API integration generated and parsed a one-page payslip and denied unrelated access. Both hosted configuration suites, both image package gates, local preflight, 28 audit entries and seven monitoring rules passed. The encrypted snapshot restored two workspaces, ten profiles and 24 migrations. Only the local Docker release was deployed.

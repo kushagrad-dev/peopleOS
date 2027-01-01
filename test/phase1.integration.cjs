@@ -490,6 +490,14 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     assert.equal(own.length, 1);
     assert.equal(own[0].employeeId, report.id);
     assert.equal(own[0].netMinor, 115000);
+    const pdfPath = '/payroll/payslips/my/' + own[0].id + '/pdf';
+    await request(pdfPath, { token: manager.token, expected: 404 });
+    await request(pdfPath, { token: foreign.token, expected: 404 });
+    const payslipPdf = await fetch(base + pdfPath, { headers: { Origin: origin, Authorization: 'Bearer ' + employeeToken } });
+    assert.equal(payslipPdf.status, 200);
+    assert.match(payslipPdf.headers.get('content-type'), /^application\/pdf/);
+    const parsedSlip = await PDFDocument.load(await payslipPdf.arrayBuffer());
+    assert.equal(parsedSlip.getPageCount(), 1);
     assert.equal(own[0].run.period, payrollPeriod);
     const mgrSlips = (await request('/payroll/payslips/my', { token: manager.token })).data.payslips;
     assert.equal(mgrSlips.length, 1);

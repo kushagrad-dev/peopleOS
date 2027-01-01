@@ -20,3 +20,11 @@ Open [PeopleOS on this computer](https://localhost:8443). The Docker release use
 Link your profile under **Settings** or ask HR to correct the assignment. Check attendance, submit leave and follow the decision in notifications. Enable email reminders if desired. Scheduled reminders can take around 30 minutes to begin.
 
 After roughly 27 minutes of inactivity the app offers to extend your session. Save your work before leaving. The API enforces a 30-minute idle limit. Sign in again after expiration. Use logout on shared devices. If repeated failed attempts delay sign-in, wait before retrying or use password recovery.
+
+## Local demo
+
+A company link can prefill the identifier using the query parameter `?company=<company-uuid>`. Keep email, passwords and recovery codes out of links. Use the password visibility button in private to check pasted text. Leading and trailing spaces trigger a warning and are preserved.
+
+To prepare a separate sample company on the local release, register **PeopleOS Demo** with **demo@peopleos.test** and your own unique password. Use Python 3 to run `python3 ops/demo.py COMPANY_UUID` from the checkout. Enter the password at the prompt. This command uses the local certificate and HTTPS API. It creates ten fictional profiles, four departments, sample INR salaries for the current month and three policies. It skips existing sample records on repeat runs. Use only in a dedicated demo workspace without MFA. The script does not approve payroll or send invitations.
+
+In Overview try the Job titles and Employment status breakdowns. Ask the assistant about remote work to see a cited offline answer. Open the current payroll preview to see sample amounts. A salary or roster change affecting a draft requires a refresh and review before approval.
