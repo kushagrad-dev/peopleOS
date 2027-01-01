@@ -91,10 +91,12 @@ export function Insights({
   people,
   counts,
   hr,
+  preview = false,
 }: {
   people: Person[];
   counts: { status: string; _count: number }[];
   hr: boolean;
+  preview?: boolean;
 }) {
   const [mode, select] = useState(hr ? "Departments" : "Leave");
   const reduced = useMotionReduced();
@@ -130,7 +132,7 @@ export function Insights({
             onChange={(e) => select(e.target.value)}
           >
             <option>Departments</option>
-            <option>Managers</option>
+            {!preview && <option>Managers</option>}
             <option>Job titles</option>
             <option>Employment status</option>
             <option>Leave</option>

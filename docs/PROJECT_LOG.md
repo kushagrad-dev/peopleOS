@@ -695,3 +695,7 @@ Added stale draft detection, calendar and amount validation, indexed monthly adj
 ## Phase 27 verify demo data, payslip access and hosted configuration — 1 January 2027
 
 Added a repeatable local-only demo script, tested it twice and verified the populated workspace at phone width. Reviewed a draft without approval. Confirmed all nine pages at two widths, automated desktop accessibility checks and PDF import. Raised backend line coverage from 34.53% to 40.07% across 105 passing unit tests. The real API integration generated and parsed a one-page payslip and denied unrelated access. Both hosted configuration suites, both image package gates, local preflight, 28 audit entries and seven monitoring rules passed. The encrypted snapshot restored two workspaces, ten profiles and 24 migrations. Only the local Docker release was deployed.
+
+## Phase 28 prepare the Vercel frontend and Render API routing — 1 January 2027
+
+Added an isolated static deployment build with public sample analytics when the API is unavailable. Live builds accept a validated Render hostname and keep cookie paths under /api. Verified lint, build and Vercel dry run. Only static files and deployment configuration are selected for upload.

@@ -19,6 +19,8 @@ import {
 import api, { type User, signIn, signOut, refreshSession, subscribeSession } from "./lib/api";
 
 // Load shared layout animations with the signed-in workspace.
+const preview = import.meta.env.VITE_PREVIEW_ONLY === "true";
+const Preview = lazy(() => import("./Preview"));
 const AccountSecurity = lazy(() => import("./AccountSecurity"));
 const Workspace = lazy(() => import("./Workspace"));
 
@@ -53,8 +55,9 @@ function Session() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [user, setUser] = useState<User | null>(null);
-  const [restoring, setRestoring] = useState(true);
+  const [restoring, setRestoring] = useState(!preview);
   useEffect(() => {
+    if (preview) return;
     let cancelled = false;
     sessionStorage.removeItem("peopleos_token");
     const unsubscribe = subscribeSession(setUser);
@@ -257,7 +260,7 @@ function Session() {
         </motion.div>
 
         <p className="relative text-sm text-slate-400">
-          © 2026 PeopleOS. All rights reserved.
+          © 2027 PeopleOS. All rights reserved.
         </p>
       </section>
 
@@ -271,6 +274,9 @@ function Session() {
             <span className="text-2xl font-bold text-slate-900">PeopleOS</span>
           </div>
 
+          {preview ? (
+            <Suspense fallback={<p role="status">Loading preview…</p>}><Preview /></Suspense>
+          ) : <>
           <div className="mb-9">
             <p className="text-sm font-semibold uppercase tracking-wider text-indigo-600">
               Welcome back
@@ -466,9 +472,10 @@ function Session() {
             New company? Create a workspace
           </button>
 
+          </>}
           <details className="mt-8 text-sm text-slate-600">
             <summary className="text-center">Preview terms and privacy</summary>
-            <p className="mt-3">Use synthetic records only. In this local preview the operator can access the database, backups and test inbox. Workspace administrators manage employee records and can export data.</p>
+            <p className="mt-3">Use synthetic records only. Workspace operators can access stored data and backups. Workspace administrators manage employee records and can export data.</p>
             <p className="mt-2">Leave and payroll previews require human review. No payments are made. Optional external AI requires workspace and individual opt-in. Ask your operator for access, correction or deletion.</p>
           </details>
         </motion.div>
