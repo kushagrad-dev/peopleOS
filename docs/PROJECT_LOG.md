@@ -679,3 +679,7 @@ Added CI validation for migration drift, coverage floors based on the measured u
 ## Phase 23 improve session warnings, resilient reads and workspace onboarding — 1 January 2027
 
 Added a cross-tab session activity signal, inactivity warning and extension, bounded GET-only retries, request timeouts, root error fallback, loading skeleton, larger phone controls and initial owner setup links. Builds, lint and all three browser workflows passed, including the Chrome clock simulation and a 375-pixel settings layout check.
+
+## Phase 24 verify the local release and document operator handoff — 1 January 2027
+
+Generated an index of 102 endpoints with a CI freshness check, expanded integration coverage, removed an unused frontend dependency and added workspace, hosting and security guides. The isolated web bundle rollback rehearsal passed. Rebuilt the local HTTPS release, verified both application image gates, navigated nine pages at desktop and phone widths, checked desktop accessibility, imported a PDF and logged out. Removed the synthetic workspace. Local preflight, seven monitoring rules and the encrypted restore drill passed with 24 migrations. See docs/SECURITY.md for scope and docs/LAUNCH.md for hosted and human acceptance work.

@@ -18,7 +18,9 @@ export class HealthController {
   async checkDatabase() {
     await this.prisma.$queryRaw`SELECT 1 FROM "Tenant" t, "EmployeeRecord" e, "TimePlan" p,
       "PayrollAdjustment" a, "Subscription" s, "User" u
-      WHERE u."resetHash" IS NULL AND s."providerCustomer" IS NULL LIMIT 0`;
+      JOIN "AuthSession" auth ON auth."userId"=u.id JOIN "LeaveNotification" n ON n."userId"=u.id
+      WHERE t."privilegedMfa" IS NOT NULL AND e."keyId" IS NULL AND n."mailDue" IS NULL
+      AND auth."lastSeen" IS NOT NULL AND u."resetHash" IS NULL AND s."providerCustomer" IS NULL LIMIT 0`;
 
     return {
       status: 'connected',

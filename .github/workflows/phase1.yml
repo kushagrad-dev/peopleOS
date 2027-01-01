@@ -50,6 +50,7 @@ jobs:
       - run: npm run security:check
       - run: npm ci
       - run: npx prisma validate && npx prisma generate
+      - run: npm run lint && node ops/api-reference.cjs && git diff --exit-code docs/API.md
       - run: npx prisma migrate deploy
       - run: npx prisma migrate diff --from-schema-datasource prisma/schema.prisma --to-schema-datamodel prisma/schema.prisma --exit-code
       - run: ./ops/test-release.sh

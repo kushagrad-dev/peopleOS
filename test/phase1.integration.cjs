@@ -397,6 +397,7 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     assert.equal(submitted.reason, undefined);
     await request('/leaves/notifications/' + submitted.id + '/read', { method: 'PATCH', token: unrelated.token, expected: 404 });
     await request('/leaves/notifications/' + submitted.id + '/read', { method: 'PATCH', token: manager.token });
+    if(process.env.PEOPLEOS_TEST_MAIL === '1')await request('/auth/security/notices',{method:'POST',body:{emailNotices:true},token:employeeToken,expected:201});
     await request('/leaves/' + direct.id + '/review', { method: 'PATCH', token: manager.token, body: { status: 'REJECTED' } });
     assert.equal((await balance()).remainingDays, 1);
     await request('/leaves/' + confirmed.data.leave.id + '/review', { method: 'PATCH', token: manager.token, body: { status: 'APPROVED' } });
@@ -405,7 +406,6 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     assert.equal(finalBalance.pendingDays, 0);
     assert.equal(finalBalance.remainingDays, 1);
     if (process.env.PEOPLEOS_TEST_MAIL === '1') {
-      await request('/auth/security/notices',{method:'POST',body:{emailNotices:true},token:employeeToken,expected:201});
       const digestDb = new PrismaService({datasources:{db:{url:database}}});
       const worker = new Automation(digestDb);
       const previousSmtp = process.env.SMTP_URL;
@@ -415,6 +415,10 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
         const stamp = () => digestDb.inTenant(a.tenant, async tx => (await tx.user.findUniqueOrThrow({
           where:{id:employee.data.user.id},select:{lastDigest:true}
         })).lastDigest);
+        const delivered = await digestDb.inTenant(a.tenant,tx=>tx.leaveNotification.count({
+          where:{userId:employee.data.user.id,mailedAt:{not:null},event:{in:['APPROVED','REJECTED']}}
+        }));
+        assert.equal(delivered,2);
         const firstDigest = await stamp();
         assert.ok(firstDigest);
         await worker.processScope(a.tenant);
@@ -583,6 +587,21 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     await request('/auth/refresh', { method: 'POST', cookie: refreshed.cookie, expected: 401 });
     await request('/auth/profile', { token: b.token });
 
+    const privileged=await post('/auth/invitations',{fullName:'Enrollment Test',role:'ADMIN',email:'enroll@example.test'});
+    await post('/auth/register',{invitationToken:privileged.invitationToken,password});
+    const restricted=await request('/auth/login',{method:'POST',body:{email:'enroll@example.test',tenantId:extra.tenant,password},expected:201});
+    assert.equal(restricted.data.user.enrollMfa,true);
+    const restrictedToken=restricted.data.accessToken;
+    await request('/overview',{token:restrictedToken,expected:403});
+    const setup=await request('/auth/security/setup',{token:restrictedToken,body:{password},method:'POST',expected:201});
+    await request('/auth/security/confirm',{token:restrictedToken,body:{code:new TOTP({secret:setup.data.secret}).generate()},method:'POST',expected:201});
+    await request('/overview',{token:restrictedToken});
+    await db.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT set_config('peopleos.tenant_id', ${extra.tenant}, true)`;
+      await tx.authSession.updateMany({where:{userId:restricted.data.user.id},data:{lastSeen:new Date(Date.now()-31*60000)}});
+    });
+    await request('/auth/profile',{token:restrictedToken,expected:401});
+    await request('/auth/refresh',{method:'POST',cookie:restricted.cookie,expected:401});
     // The optional mail test above already consumed one request in this window.
     // Empty bodies fail validation without issuing or sending a reset code.
     const remaining = process.env.PEOPLEOS_TEST_MAIL === '1' ? 19 : 20;

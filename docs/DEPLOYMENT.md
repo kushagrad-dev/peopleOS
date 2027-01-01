@@ -42,3 +42,5 @@ Run `npm run security:check` from the repository root for tracked filename check
 Local Compose uses the backup service to publish only workspace IDs with active automation settings to a dedicated volume. The API reads the index through a read-only mount and uses tenant-scoped transactions as the restricted role. The backup key and database administrator credentials stay outside the API. A stale index fails the status script after 35 minutes. Check the backup and API logs before restarting services. A hosted installation needs a scheduler and an equivalent scoped index. No outbound provider or external alert destination is enabled by the local helper.
 
 For an extended isolated API regression set `PEOPLEOS_EXTENDED_QA=1` with the synthetic test database configured as described in the README. This exercises 600 dashboard reads at concurrency five. The result is a local performance sample. Set `PEOPLEOS_TEST_MAIL=1` only with disposable Mailpit on SMTP port 11025 and HTTP port 18025.
+
+For staging and production configuration, approval and application rollback, see the [hosted release guide](HOSTING.md).

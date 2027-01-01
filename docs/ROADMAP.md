@@ -82,4 +82,18 @@ Phase 6 development acceptance: the local/staging MVP is scoped to the sandbox b
 | 14 · Operations | Local HTTPS, database health, encrypted snapshots, isolated restore drill and log rotation | Hosted environment, managed secrets, off-site recovery, alert routing and rollback exercises |
 | 15 · Release checks | Shared request counters, read-only API, weekly CI configuration, browser and automated accessibility checks | Hosted CI results, production-scale load tests, independent security and privacy reviews, approved terms and pilot acceptance |
 
+## Phases 16–24
+
+| Phase | Implemented locally | Scope still open |
+| --- | --- | --- |
+| 16 · Accounts | New password policy, enrollment gate, throttling, alerts and session expiry | Supply and maintain an approved offline compromised-password digest list |
+| 17 · Privacy | Authenticated encryption for employee record notes and PDFs, rotation tool, redaction, ClamAV and local audit checkpoint | Set retention rules, review other sensitive fields and provide independent checkpoint storage |
+| 18 · Defensive checks | Dependency and image package reports, tracked-file checks, administrator dashboard, Dependabot configuration | Enable remote checks and triage updates |
+| 19 · Hosting | Separate Compose projects, release config validation, TLS proxy, resource limits, backups and rollback command | Rehearse public TLS and rollback on a target host |
+| 20 · Performance | Indexed queries, pooled connections, audit cursor, directory display pages, static caching, queued decision mail | Load-test the actual target. Large directory searches still load full data for authorized roles |
+| 21 · Operations | Aggregate metrics, Grafana, alerts, encrypted restore drills and incident runbook | Configure off-host log storage, alert receivers and recovery objectives |
+| 22 · Delivery | Release jobs, SBOMs, release notes, migration and coverage gates | Publish commits, provision protected runners and verify hosted checks |
+| 23 · Frontend | Idle notice, session extension, read retries, mobile layout, loading and onboarding states | Assistive technology and physical device validation |
+| 24 · Handoff | API index, admin and employee guides, local release tests and evidence | Independent review, commercial requirements and pilot acceptance |
+
 See the [launch checklist](LAUNCH.md) for outstanding decisions and acceptance checks. Use synthetic records during evaluation. See the [local deployment guide](DEPLOYMENT.md#local-https-release) for backup and inbox access and the [project log](PROJECT_LOG.md) for verification results.
