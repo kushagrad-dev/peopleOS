@@ -687,3 +687,7 @@ Generated an index of 102 endpoints with a CI freshness check, expanded integrat
 ## Phase 25 simplify sign-in and expand team insights — 1 January 2027
 
 Added company-only sign-in links, visible password checks and clearer error recovery. Deferred security settings code until needed. Added job and status breakdowns, capped search work and grouped reporting by manager ID in one pass. Frontend lint and production build passed.
+
+## Phase 26 guard payroll approvals and improve offline policy answers — 1 January 2027
+
+Added stale draft detection, calendar and amount validation, indexed monthly adjustments, payslip counts and attributed offline excerpts. Added 20 unit cases and a real database regression for salary changes before approval. All 85 unit tests passed with 35% backend line coverage. Integration passed with isolated PostgreSQL and Mailpit. Both builds and lint checks passed.

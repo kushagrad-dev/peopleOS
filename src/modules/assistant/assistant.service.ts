@@ -6,7 +6,7 @@ import type { AuthenticatedUser } from '../auth/decorators/current-user.decorato
 import type { CreateLeaveDto } from '../leaves/dto/create-leave.dto';
 import { submitLeave } from '../leaves/submit-leave';
 import type { AskDto, PolicyDto } from './assistant.dto';
-import { modelConfigured, policyExcerpt, searchTerms, synthesize } from './policy-search';
+import { localAnswer, modelConfigured, policyExcerpt, searchTerms, synthesize } from './policy-search';
 
 const HR = [Role.OWNER, Role.ADMIN, Role.HR_MANAGER] as Role[];
 const requireHR = (user: AuthenticatedUser) => {
@@ -92,7 +92,7 @@ export class AssistantService {
       return { policies, enabled: tenant?.assistantAiEnabled === true };
     });
     const sources = result.policies.map(({ id, title, content, revision }) => ({ id, title, revision, excerpt: policyExcerpt(content, terms) }));
-    if (!sources.length) return { answer: 'No matching published policy was found. Ask your HR team.', sources, mode: 'extractive' };
+    if (!sources.length) return { answer: localAnswer(sources), sources, mode: 'extractive' };
     const useModel = body.useModel && result.enabled && modelConfigured();
     const reserved = useModel && await this.prisma.inTenant(user.tenantId, async tx => {
       const { tenantId, userId } = user;
@@ -109,7 +109,7 @@ export class AssistantService {
     });
     const generated = reserved ? await synthesize(body.question, sources) : null;
     return {
-      answer: generated ?? 'Relevant company policy excerpts are below. Check the source before acting.',
+      answer: generated ?? localAnswer(sources),
       sources, quotaReached: Boolean(useModel && !reserved), mode: generated ? 'generated' : 'extractive',
     };
   }

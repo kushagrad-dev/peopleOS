@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import PDFDocument = require('pdfkit');
 import { StreamableFile, BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { EmployeeStatus, PayrollStatus, Prisma, Role } from '@prisma/client';
@@ -34,7 +35,8 @@ export class PayrollService {
       const employees = await this.eligible(tx, user.tenantId, period);
       const structures = await this.effectiveStructures(tx, user.tenantId, period, employees.map(e => e.id));
       const changes = await tx.payrollAdjustment.findMany({ where:{tenantId:user.tenantId,period} });
-      return { employees: employees.map(e => ({ ...e, adjustment:changes.find(a=>a.employeeId===e.id), salary: structures.get(e.id) ?? null })) };
+      const byEmployee = new Map(changes.map(change => [change.employeeId, change]));
+      return { employees: employees.map(e => ({ ...e, adjustment:byEmployee.get(e.id), salary: structures.get(e.id) ?? null })) };
     });
   }
 
@@ -129,6 +131,16 @@ export class PayrollService {
       const run = await this.findRun(tx, user.tenantId, id);
       if (run.status === PayrollStatus.APPROVED && run.revision === revision) return result(run);
       this.requireDraft(run, revision);
+      // A salary edit can leave a previously reviewed draft on the same revision.
+      const current = await this.buildItems(tx, user.tenantId, run.period);
+      const snapshot = new Map(run.items.map(item => [item.employeeId, item]));
+      if (current.length !== snapshot.size || current.some(row => {
+        const saved = snapshot.get(row.employeeId);
+        return !saved || Object.entries(row).some(([field, value]) =>
+          !isDeepStrictEqual(saved[field as keyof typeof saved] ?? null, value ?? null));
+      })) {
+        throw new ConflictException('Payroll inputs changed. Refresh the draft and review it before approving.');
+      }
       await tx.payrollRun.update({ where: { tenantId_id: { tenantId: user.tenantId, id } }, data: { status: PayrollStatus.APPROVED, approvedById: user.userId, approvedAt: new Date() } });
       await recordAudit(tx, user, 'STATUS_CHANGED', 'PAYROLL_RUN', id, ['status', 'approvedAt']);
       return result(await this.findRun(tx, user.tenantId, id));
@@ -204,8 +216,9 @@ export class PayrollService {
     const missing = employees.filter(e => !structures.has(e.id));
     if (missing.length) throw new ConflictException(`Configure salary for ${missing.length} eligible employee(s) before previewing`);
     const changes=await tx.payrollAdjustment.findMany({where:{tenantId,period}});
+    const byEmployee = new Map(changes.map(change => [change.employeeId, change]));
     return employees.map(e => {
-      const change=changes.find(a=>a.employeeId===e.id);
+      const change=byEmployee.get(e.id);
       const structure = structures.get(e.id)!;
       return { employeeId: e.id, employeeName: e.fullName, employeeCode: e.employeeCode, currency: structure.currency, ...(change?adjustedPay(structure,change):calculatePay(structure)),
         adjustment:change?{bonus:change.bonus,reimbursement:change.reimbursement,deduction:change.deduction,correction:change.correction,payableDays:change.payableDays}:undefined };

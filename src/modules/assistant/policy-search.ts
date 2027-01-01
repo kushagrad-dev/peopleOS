@@ -1,14 +1,35 @@
 const ignored = new Set(['what', 'when', 'where', 'which', 'about', 'does', 'have', 'with', 'from', 'that', 'this', 'your', 'our', 'the', 'can', 'how', 'for', 'are', 'was', 'will', 'would', 'should', 'company', 'policy']);
 
 export function searchTerms(question: string): string[] {
-  return [...new Set((question.toLowerCase().match(/[a-z0-9]+/g) ?? [])
-    .filter(word => word.length >= 3 && !ignored.has(word)))].slice(0, 16);
+  return [...new Set((question.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
+    .filter(word => (word.length >= 3 || ['hr'].includes(word)) && !ignored.has(word)))].slice(0, 16);
 }
 
 export function policyExcerpt(content: string, terms: string[]): string {
-  const chunks = content.match(/[\s\S]{1,1200}(?:\s|$)|[\s\S]{1,1200}/g) ?? [content];
-  const score = (chunk: string) => terms.filter(term => chunk.toLowerCase().includes(term)).length;
-  return chunks.sort((a, b) => score(b) - score(a))[0].trim().slice(0, 1500);
+  // Keep neighboring conditions in the original order, including exceptions.
+  const paragraphs = content.trim().split(/\n\s*\n/u);
+  const chunks = paragraphs.flatMap(text => text.match(/[\s\S]{1,1200}(?:\s|$)|[\s\S]{1,1200}/g) ?? []);
+  const score = (chunk: string) => {
+    const words = new Set(chunk.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+    return terms.reduce((sum, term) => sum + (words.has(term) ? 2 : words.has(term + 's') ? 1 : 0), 0);
+  };
+  let best = 0;
+  let high = -1;
+  chunks.forEach((chunk, index) => {
+    const points = score(chunk);
+    if (points > high) { high = points; best = index; }
+  });
+  if (!chunks.length) return '';
+  return (best > 0 ? '… ' : '') + chunks[best].trim() + (best + 1 < chunks.length ? ' …' : '');
+}
+
+export function localAnswer(sources: PolicySource[]): string {
+  const first = sources[0];
+  if (!first) return 'No matching published policy was found. Ask your HR team.';
+  if (first.excerpt.length > 480 || !first.excerpt.trim()) {
+    return 'Review the matching passage in “' + first.title + '” below, including any conditions or exceptions.';
+  }
+  return first.title + ' — “' + first.excerpt + '” Check the full policy with HR for exceptions.';
 }
 
 export type PolicySource = { id: string; title: string; excerpt: string };

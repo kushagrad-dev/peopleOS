@@ -11,7 +11,7 @@ type RunSummary = { id: string; period: string; status: "DRAFT" | "APPROVED"; re
 type Preview = { run: RunSummary & { items: Item[] }; totals: { currency: string; grossMinor: number; deductionMinor: number; netMinor: number }[] };
 type Payslip = Item & { run: { period: string; approvedAt: string }; tenant: { name: string } };
 const panel = "space-y-4 rounded-xl border border-slate-200 bg-white p-5";
-const field = "rounded-lg border border-slate-300 p-2 text-sm";
+const field = "min-w-0 max-w-full rounded-lg border border-slate-300 p-2 text-sm";
 const button = "rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white disabled:opacity-50";
 const secondary = "rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium disabled:opacity-50";
 const monthPattern = /^(20\d{2}|2100)-(0[1-9]|1[0-2])$/;
@@ -138,7 +138,7 @@ function PayrollAdmin({ version, onChanged }: { version: number; onChanged: () =
         }catch(err){setError(errorMessage(err))}finally{setBusy(false)}
       }}>
         {(["bonus","reimbursement","correction","deduction"] as const).map(key=><label key={key} className="capitalize">{key}<input required name={key} defaultValue={((change?.[key]??0)/100).toFixed(2)}/></label>)}
-        <label>Payable calendar days (blank for full base)<input type="number" min="0" max="31" name="days" defaultValue={change?.payableDays??""}/></label>
+        <label>Payable calendar days (blank for full base)<input type="number" min="0" max={new Date(Date.UTC(Number(period.slice(0,4)), Number(period.slice(5)), 0)).getUTCDate()} name="days"  defaultValue={change?.payableDays??""}/></label>
         <label>Reason<input name="reason" required maxLength={240} defaultValue={change?.reason}/></label>
         <button disabled={busy}>Save one-time amounts</button>
       </form>
@@ -155,11 +155,11 @@ function PayrollAdmin({ version, onChanged }: { version: number; onChanged: () =
         <span className="rounded bg-slate-100 px-2 py-1 text-sm">{preview.run.status} · Revision {preview.run.revision}</span>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">{preview.totals.map(t => <article key={t.currency} className="rounded-lg bg-slate-50 p-3">
-        <p className="text-xs text-slate-600">{t.currency} total net pay</p><p className="text-lg font-semibold">{money(t.netMinor, t.currency)}</p>
+        <p className="text-xs text-slate-600">{t.currency} total net pay · {preview.run.items.filter(item => item.currency === t.currency).length} payslips</p><p className="text-lg font-semibold">{money(t.netMinor, t.currency)}</p>
         <p className="text-xs text-slate-500">Gross {money(t.grossMinor, t.currency)} · Deductions {money(t.deductionMinor, t.currency)}</p>
       </article>)}</div>
-      <div className="overflow-x-auto"><table className="w-full text-left text-sm">
-        <thead><tr className="border-b border-slate-200"><th className="p-2">Employee</th><th className="p-2">Base</th><th className="p-2">Allowances</th><th className="p-2">Deductions</th><th className="p-2">Net pay</th></tr></thead>
+      <div role="region" aria-label="Payroll amounts by employee" tabIndex={0} className="overflow-x-auto"><table className="w-full text-left text-sm">
+        <caption className="sr-only">Salary breakdown for {preview.run.period}</caption><thead><tr className="border-b border-slate-200"><th className="p-2">Employee</th><th className="p-2">Base</th><th className="p-2">Allowances</th><th className="p-2">Deductions</th><th className="p-2">Net pay</th></tr></thead>
         <tbody>{preview.run.items.map(item => <tr key={item.id} className="border-b border-slate-100">
           <td className="p-2">{item.employeeName}<span className="block text-xs text-slate-500">{item.employeeCode}</span></td>
           {[item.baseMinor, item.allowanceMinor, item.deductionMinor, item.netMinor].map((n, i) => <td key={i} className="whitespace-nowrap p-2">{money(n, item.currency)}</td>)}

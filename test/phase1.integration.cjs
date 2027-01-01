@@ -475,6 +475,7 @@ test('Phase 1 real API: tenant isolation, sessions, invitations and RBAC', { tim
     await request(runPath + '/approve', { method: 'PATCH', token: manager.token, body: { revision: 1 }, expected: 403 });
     await request(salaryPath, { method: 'PATCH', token: a.token, body: { ...salaryBody, effectiveMonth: payrollPeriod, baseMinor: 110050 } });
     assert.equal((await createPreview()).data.run.items.find(e => e.employeeId === report.id).netMinor, 105000);
+    await request(runPath + '/approve', { method: 'PATCH', token: a.token, body: { revision: 1 }, expected: 409 });
     const rebuilt = (await request(runPath + '/refresh', { method: 'PATCH', token: a.token, body: { revision: 1 } })).data.run;
     assert.equal(rebuilt.revision, 2);
     assert.equal(rebuilt.items.find(e => e.employeeId === report.id).netMinor, 115000);
