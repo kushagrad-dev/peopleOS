@@ -4,3 +4,7 @@ dist
 .env.*
 !.env.example
 coverage
+
+# Local editor and operating system files
+.DS_Store
+.vscode/

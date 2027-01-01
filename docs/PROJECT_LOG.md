@@ -723,3 +723,7 @@ Provisioned the free Neon PostgreSQL resource in Singapore. Rehearsed a transact
 ## Phase 34 record a narrated PeopleOS product walkthrough — 1 January 2027
 
 Recorded a 2 minute 43 second Chrome walkthrough against a separate local sample workspace and removed that workspace after verification. Exported the 1440 by 900 MP4 with English synthetic narration, embedded captions and 14 chapters to Downloads. Verified full video and audio decoding. The subtitle transcript is included here. The invitation remains unsent and payroll is a draft.
+
+## Phase 35 prepare the public repository and demo guide — 1 January 2027
+
+Added live demo instructions, evaluation limits and links to the walkthrough and hosting notes. Checked main, remote branches and the six pull request heads. Reviewed four history scan matches as fixtures or documentation. All 105 unit tests and tracked-file checks passed. Local credentials, snapshots, editor files and the local backup branch are excluded from the push.

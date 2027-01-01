@@ -1,6 +1,12 @@
 # PeopleOS — Virtual HR for Startups
 
-PeopleOS is a multi-tenant HR SaaS development MVP for lean HR teams. It uses NestJS, TypeScript, Prisma/PostgreSQL and React/Tailwind.
+PeopleOS is a multi-tenant HR workspace for small teams. Manage employees, track attendance, request leave, search published company policies and review payroll drafts.
+
+**[Open the live demo](https://peopleos-kushagrad.vercel.app)** · [Workspace guide](docs/WORKSPACE.md) · [Walkthrough transcript](docs/PeopleOS-Walkthrough.srt)
+
+Choose **New company? Create a workspace**, use fictional details and save your company ID for sign-in. Link your employee profile in **Settings** to try attendance and leave. A different reviewer must decide your leave request.
+
+Use synthetic data only. This evaluation app does not process payroll payments. The hosted preview uses React on Vercel, a NestJS API on Render and PostgreSQL on Neon. See the [deployment notes](docs/VERCEL_RENDER.md) for limitations.
 
 ## Verify the local release
 
