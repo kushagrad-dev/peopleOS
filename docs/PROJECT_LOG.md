@@ -715,3 +715,7 @@ Replaced the default favicon with a custom indigo P and mint dot. Updated the sh
 ## Phase 32 back up Render and rehearse the PostgreSQL migration — 1 January 2027
 
 Created a private encrypted SQL archive of the hosted database and verified restoration with a non-superuser owner in an isolated PostgreSQL 16 container. Confirmed one workspace and one account, 24 completed migrations, 23 enforced row policies at table level and scoped runtime visibility. Removed temporary external access and verified the live health response. Render remains active. Neon Singapore free provisioning requires account-owner Marketplace terms acceptance before cutover.
+
+## Phase 33 switch hosted PeopleOS database to Neon Singapore — 1 January 2027
+
+Provisioned the free Neon PostgreSQL resource in Singapore. Rehearsed a transactional restore, paused the API for a fresh encrypted export and verified 25 tables, 31 rows and 24 migrations at cutover. Preserved the application keys and verified restricted owner-account access. Updated only the Render service secret file and redeployed the same backend revision. Verified the existing account through Vercel in Chrome, including refresh and logout, then confirmed the new session and revocation in Neon. Left the previous Render database intact with external access closed. No live replication is configured.
